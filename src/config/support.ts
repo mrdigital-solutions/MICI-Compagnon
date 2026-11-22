@@ -4,6 +4,9 @@
  */
 export const DONATION_URL = 'https://ko-fi.com/micicompagnon'
 
+/** Conversation Messenger avec la page Facebook MICI Compagnon (retours, idées, bugs). */
+export const FEEDBACK_URL = 'https://m.me/61596434231213'
+
 export interface TreatmentPreset {
   name: string
   cycleDays: number
@@ -19,6 +22,7 @@ export const CHANGELOG = [
   {
     version: '1.5 — 20 nov.',
     items: [
+      'Paramètres : nouveau bouton « Donner mon avis ou une idée » qui ouvre une conversation Messenger avec la page MICI Compagnon, pour nous écrire une suggestion, un souci ou une question.',
       'Notes & questions (onglet Journal) : une liste « Questions pour mon médecin » à cocher une fois posées, un bloc-notes libre, et toutes les notes du journal retrouvables avec une recherche.',
       'Rapport Médecin : vos questions à poser apparaissent en tête du rapport. Les notes du journal peuvent y être ajoutées si vous le souhaitez.',
       'Conseils « Pour vous » : selon votre situation (injection demain, fièvre, selles liquides, stock bas, RDV proche, vaccin grippe…).',

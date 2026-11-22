@@ -5,6 +5,7 @@ import {
   Lock,
   Download,
   ExternalLink,
+  MessageCircle,
   RefreshCw,
   Smartphone,
   Trash2,
@@ -17,6 +18,7 @@ import {
   COPYRIGHT,
   CHANGELOG,
   DONATION_URL,
+  FEEDBACK_URL,
 } from '../../config/support'
 import {
   BackupFormatError,
@@ -661,7 +663,37 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   Vos données de santé restent uniquement sur cet appareil : aucun compte, aucun
                   serveur, rien n'est envoyé. Seule une mesure d'audience anonyme (GoatCounter, sans
                   cookie ni donnée de santé) compte les visites et installations de l'application.
+                  Si vous nous écrivez via Messenger, seul votre message passe par Facebook.
                 </p>
+              </div>
+
+              {/* Retours et idées */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/60 p-4 space-y-2.5">
+                  <div className="flex items-center gap-2 text-teal-900 dark:text-teal-200">
+                    <MessageCircle className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                    <p className="text-xs font-bold">Votre avis compte</p>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    Une idée, une suggestion, un souci ou une question ? Écrivez-nous : l'application
+                    évolue grâce à vos retours. Indiquez la version de l'application (v{APP_VERSION})
+                    en cas de problème, et ne mettez pas d'informations médicales personnelles dans
+                    votre message.
+                  </p>
+                  <a
+                    href={FEEDBACK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Donner mon avis ou une idée
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <p className="text-[10px] text-center text-slate-500 dark:text-slate-400">
+                    S'ouvre dans Messenger (un compte Facebook est nécessaire).
+                  </p>
+                </div>
               </div>
 
               {/* Changelog / Nouveautés */}

@@ -12,6 +12,7 @@ import {
   type VaccinationRecord,
 } from '../types'
 import { addDays, getTodayKey } from '../utils/dateUtils'
+import { t } from '../i18n'
 import { getDbHealth, setDbHealth } from './dbHealth'
 import { extractDoseMg, isOralTreatment } from '../utils/treatment'
 
@@ -119,8 +120,8 @@ export function getNextRecommendedSite(
 }
 
 export function getSiteLabel(site?: InjectionSite): string {
-  if (!site) return 'Non renseigné'
-  return INJECTION_SITES.find((s) => s.id === site)?.label ?? site
+  if (!site) return t('common.notProvided')
+  return INJECTION_SITES.some((s) => s.id === site) ? t(`site.${site}`) : site
 }
 
 /**
@@ -558,7 +559,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function asArray(value: unknown, label: string): unknown[] {
   if (value === undefined) return []
-  if (!Array.isArray(value)) throw new BackupFormatError(`Section « ${label} » invalide.`)
+  if (!Array.isArray(value)) throw new BackupFormatError(t('backupError.section', { section: label }))
   return value
 }
 
@@ -579,33 +580,31 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
   try {
     parsed = JSON.parse(jsonText)
   } catch {
-    throw new BackupFormatError("Ce fichier n'est pas un JSON valide.")
+    throw new BackupFormatError(t('backupError.json'))
   }
   if (!isRecord(parsed) || !isRecord(parsed.data)) {
-    throw new BackupFormatError("Ce fichier n'est pas une sauvegarde MICI Compagnon.")
+    throw new BackupFormatError(t('backupError.notBackup'))
   }
   if (parsed.app !== undefined && parsed.app !== 'mici-compagnon') {
-    throw new BackupFormatError("Ce fichier provient d'une autre application.")
+    throw new BackupFormatError(t('backupError.otherApp'))
   }
   if (typeof parsed.version === 'number' && parsed.version > BACKUP_FORMAT_VERSION) {
-    throw new BackupFormatError(
-      "Cette sauvegarde vient d'une version plus récente de l'application. Mettez l'application à jour.",
-    )
+    throw new BackupFormatError(t('backupError.newer'))
   }
 
   const data = parsed.data
 
-  const injections = asArray(data.injections, 'injections').map((raw, i) => {
+  const injections = asArray(data.injections, t('backupSection.injections')).map((raw, i) => {
     if (
       !isRecord(raw) ||
       !isDateKey(raw.scheduledDate) ||
       typeof raw.status !== 'string' ||
       !INJECTION_STATUSES.has(raw.status)
     ) {
-      throw new BackupFormatError(`Injection n°${i + 1} invalide.`)
+      throw new BackupFormatError(t('backupError.injection', { n: i + 1 }))
     }
     if (raw.actualDate !== undefined && !isDateKey(raw.actualDate)) {
-      throw new BackupFormatError(`Date réelle de l'injection n°${i + 1} invalide.`)
+      throw new BackupFormatError(t('backupError.injectionDate', { n: i + 1 }))
     }
     return {
       ...raw,
@@ -615,9 +614,9 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
     } as InjectionRecord
   })
 
-  const dailyEntries = asArray(data.dailyEntries, 'journal').map((raw, i) => {
+  const dailyEntries = asArray(data.dailyEntries, t('backupSection.journal')).map((raw, i) => {
     if (!isRecord(raw) || !isDateKey(raw.date)) {
-      throw new BackupFormatError(`Entrée de journal n°${i + 1} invalide.`)
+      throw new BackupFormatError(t('backupError.entry', { n: i + 1 }))
     }
     return {
       ...raw,
@@ -635,9 +634,9 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
     } as DailyEntry
   })
 
-  const labResults = asArray(data.labResults, 'bilans').map((raw, i) => {
+  const labResults = asArray(data.labResults, t('backupSection.labs')).map((raw, i) => {
     if (!isRecord(raw) || !isDateKey(raw.date)) {
-      throw new BackupFormatError(`Bilan n°${i + 1} invalide.`)
+      throw new BackupFormatError(t('backupError.lab', { n: i + 1 }))
     }
     const lab: Record<string, unknown> = { ...raw, pdfBlob: decodeBlob(raw.pdfBlob) }
     for (const key of LAB_NUMERIC_KEYS) lab[key] = optionalNumber(raw[key])
@@ -645,9 +644,9 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
     return lab as unknown as LabResult
   })
 
-  const settings = asArray(data.settings, 'paramètres').map((raw, i) => {
+  const settings = asArray(data.settings, t('backupSection.settings')).map((raw, i) => {
     if (!isRecord(raw) || typeof raw.id !== 'string') {
-      throw new BackupFormatError(`Paramètres n°${i + 1} invalides.`)
+      throw new BackupFormatError(t('backupError.settings', { n: i + 1 }))
     }
     const vaccinations = Array.isArray(raw.vaccinations)
       ? raw.vaccinations.filter(

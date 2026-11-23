@@ -2,6 +2,8 @@ import { CalendarCheck, FlaskConical, Stethoscope, Syringe, X } from 'lucide-rea
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { getSiteLabel } from '../../db/database'
+import { t, useI18n } from '../../i18n'
+import { displayTreatment } from '../../i18n/dataLabels'
 import type { AppSettings, InjectionRecord } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
 import { isOralTreatment } from '../../utils/treatment'
@@ -48,8 +50,12 @@ export function buildTodayEvents(
     events.push({
       id: 'injection',
       icon: <Syringe className="w-5 h-5" />,
-      title: `${oral ? 'Prise' : 'Injection'} ${settings.treatmentName} aujourd'hui`,
-      detail: oral ? undefined : `Zone recommandée : ${getSiteLabel(nextPlanned.site)}`,
+      title: t(oral ? 'todayEvents.oral' : 'todayEvents.injection', {
+        treatment: displayTreatment(settings.treatmentName),
+      }),
+      detail: oral
+        ? undefined
+        : t('todayEvents.site', { site: getSiteLabel(nextPlanned.site) }),
     })
   }
 
@@ -57,7 +63,9 @@ export function buildTodayEvents(
     events.push({
       id: 'secondary',
       icon: <Syringe className="w-5 h-5" />,
-      title: `${settings.secondaryTreatmentName} aujourd'hui`,
+      title: t('todayEvents.second', {
+        treatment: displayTreatment(settings.secondaryTreatmentName),
+      }),
     })
   }
 
@@ -65,7 +73,7 @@ export function buildTodayEvents(
     events.push({
       id: 'doctor',
       icon: <Stethoscope className="w-5 h-5" />,
-      title: 'Rendez-vous médecin aujourd\'hui',
+      title: t('todayEvents.doctor'),
       detail: settings.doctorName || undefined,
     })
   }
@@ -74,7 +82,7 @@ export function buildTodayEvents(
     events.push({
       id: 'lab',
       icon: <FlaskConical className="w-5 h-5" />,
-      title: 'Prise de sang / examens aujourd\'hui',
+      title: t('todayEvents.lab'),
     })
   }
 
@@ -82,6 +90,7 @@ export function buildTodayEvents(
 }
 
 export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubbleProps) {
+  useI18n()
   const today = getTodayKey()
   const [dismissed, setDismissed] = useState(() => wasSeenToday(today))
 
@@ -98,7 +107,7 @@ export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubblePr
   return (
     <div
       role="dialog"
-      aria-label="Au programme aujourd'hui"
+      aria-label={t('todayEvents.title')}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
     >
       <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-teal-200/80 dark:border-teal-800/60 p-5 shadow-2xl space-y-4">
@@ -108,13 +117,13 @@ export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubblePr
               <CalendarCheck className="w-5 h-5" />
             </div>
             <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-              Au programme aujourd'hui
+              {t('todayEvents.title')}
             </p>
           </div>
           <button
             type="button"
             onClick={close}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="p-1 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
@@ -145,7 +154,7 @@ export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubblePr
           onClick={close}
           className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
         >
-          Compris
+          {t('todayEvents.ok')}
         </button>
       </div>
     </div>

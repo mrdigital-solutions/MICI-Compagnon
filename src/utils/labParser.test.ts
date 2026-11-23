@@ -31,7 +31,7 @@ describe('parseLabText', () => {
   it('signale les valeurs sous le seuil de détection', () => {
     const r = parseLabText('Date de l’examen : 03-02-2026 CRP < 0,6 mg/L')
     expect(r.crp).toBe(0.6)
-    expect(r.notes).toContain('CRP < 0.6')
+    expect(r.notes).toContain('CRP < 0,6')
   })
 
   it('convertit les leucocytes en /mm3 vers G/L', () => {

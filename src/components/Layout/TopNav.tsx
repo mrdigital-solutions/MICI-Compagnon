@@ -1,4 +1,5 @@
 import { CalendarDays, ClipboardList, FileText, FlaskConical } from 'lucide-react'
+import { useI18n } from '../../i18n'
 import type { AppTab } from '../../types'
 
 interface TopNavProps {
@@ -6,16 +7,17 @@ interface TopNavProps {
   onChange: (tab: AppTab) => void
 }
 
-const TABS: { id: AppTab; label: string; icon: typeof CalendarDays }[] = [
-  { id: 'calendar', label: 'Calendrier', icon: CalendarDays },
-  { id: 'journal', label: 'Journal', icon: ClipboardList },
-  { id: 'labs', label: 'Analyses', icon: FlaskConical },
-  { id: 'report', label: 'Rapport', icon: FileText },
+const TABS: { id: AppTab; icon: typeof CalendarDays }[] = [
+  { id: 'calendar', icon: CalendarDays },
+  { id: 'journal', icon: ClipboardList },
+  { id: 'labs', icon: FlaskConical },
+  { id: 'report', icon: FileText },
 ]
 
 export function TopNav({ activeTab, onChange }: TopNavProps) {
+  const { t } = useI18n()
   return (
-    <nav aria-label="Navigation principale" className="w-full sm:w-auto">
+    <nav aria-label={t('nav.main')} className="w-full sm:w-auto">
       <div className="grid grid-cols-4 sm:flex sm:items-center gap-1 p-1 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
         {TABS.map((tab) => {
           const Icon = tab.icon
@@ -32,7 +34,7 @@ export function TopNav({ activeTab, onChange }: TopNavProps) {
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
-              <span className="truncate">{tab.label}</span>
+              <span className="truncate">{t(`nav.${tab.id}`)}</span>
             </button>
           )
         })}

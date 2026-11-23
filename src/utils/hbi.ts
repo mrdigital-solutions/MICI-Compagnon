@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { DailyEntry } from '../types'
 
 /**
@@ -57,10 +58,9 @@ export function computeHbi(
 export type HbiLevel = 'remission' | 'legere' | 'moderee' | 'severe'
 
 export function getHbiLevel(score: number): { level: HbiLevel; label: string } {
-  if (score < 5) return { level: 'remission', label: 'Rémission' }
-  if (score <= 7) return { level: 'legere', label: 'Activité légère' }
-  if (score <= 16) return { level: 'moderee', label: 'Activité modérée' }
-  return { level: 'severe', label: 'Activité sévère' }
+  const level: HbiLevel =
+    score < 5 ? 'remission' : score <= 7 ? 'legere' : score <= 16 ? 'moderee' : 'severe'
+  return { level, label: t(`hbi.${level}`) }
 }
 
 export const HBI_LEVEL_STYLES: Record<HbiLevel, string> = {

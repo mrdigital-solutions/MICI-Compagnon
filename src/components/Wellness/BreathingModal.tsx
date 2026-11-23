@@ -1,5 +1,6 @@
 import { Pause, Play, RotateCcw, Wind, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useI18n } from '../../i18n'
 
 interface BreathingModalProps {
   onClose: () => void
@@ -11,6 +12,7 @@ const CYCLE_SEC = INHALE_SEC + EXHALE_SEC
 const TOTAL_CYCLES = 18 // 3 minutes
 
 export function BreathingModal({ onClose }: BreathingModalProps) {
+  const { t } = useI18n()
   const [running, setRunning] = useState(true)
   const [elapsedSec, setElapsedSec] = useState(0)
 
@@ -51,16 +53,17 @@ export function BreathingModal({ onClose }: BreathingModalProps) {
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Pause respiration calme
+                {t('header.breathing')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Cohérence cardiaque · 4 s inspir / 6 s expir
+                {t('breathing.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
@@ -69,8 +72,7 @@ export function BreathingModal({ onClose }: BreathingModalProps) {
 
         <div className="p-6 flex flex-col items-center text-center space-y-6">
           <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xs leading-relaxed">
-            Idéal pour apaiser le stress, détendre le ventre lors d'une crampe ou se poser juste
-            avant une injection.
+            {t('breathing.intro')}
           </p>
 
           {/* Animated breathing circle */}
@@ -83,17 +85,24 @@ export function BreathingModal({ onClose }: BreathingModalProps) {
             >
               <div className="w-24 h-24 rounded-full bg-white/90 dark:bg-slate-900/90 flex flex-col items-center justify-center shadow-inner">
                 <span className="text-2xl font-extrabold text-teal-700 dark:text-teal-300">
-                  {running ? `${phaseRemaining}s` : 'Pause'}
+                  {running ? `${phaseRemaining}s` : t('breathing.pause')}
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  {running ? (isInhale ? 'Inspirez' : 'Expirez') : 'Prêt'}
+                  {running
+                    ? isInhale
+                      ? t('breathing.inhale')
+                      : t('breathing.exhale')
+                    : t('breathing.ready')}
                 </span>
               </div>
             </div>
           </div>
 
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Cycle {Math.min(completedCycles + 1, TOTAL_CYCLES)} / {TOTAL_CYCLES}
+            {t('breathing.cycle', {
+              n: Math.min(completedCycles + 1, TOTAL_CYCLES),
+              total: TOTAL_CYCLES,
+            })}
           </div>
 
           <div className="flex items-center gap-3 w-full">
@@ -103,7 +112,7 @@ export function BreathingModal({ onClose }: BreathingModalProps) {
               className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 text-white text-sm font-semibold shadow-sm"
             >
               {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {running ? 'Pause' : 'Reprendre'}
+              {running ? t('breathing.pause') : t('breathing.resume')}
             </button>
             <button
               type="button"
@@ -111,7 +120,7 @@ export function BreathingModal({ onClose }: BreathingModalProps) {
                 setElapsedSec(0)
                 setRunning(true)
               }}
-              aria-label="Recommencer"
+              aria-label={t('breathing.restart')}
               className="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
             >
               <RotateCcw className="w-4 h-4" />

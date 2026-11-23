@@ -13,14 +13,17 @@ import {
 } from 'recharts'
 import { db } from '../../db/database'
 import { quickWrite } from '../../db/dbHealth'
+import { formatNumber, useI18n } from '../../i18n'
 import type { LabResult } from '../../types'
-import { formatShortDateFr } from '../../utils/dateUtils'
+import { formatShortDate } from '../../utils/dateUtils'
 import {
   LAB_MARKERS,
+  formatRefText,
   getMarkerRange,
   isMarkerOutOfRange,
   type LabMarkerKey,
 } from '../../utils/labParser'
+import { RichText } from '../Common/RichText'
 import { ImportLabModal } from './ImportLabModal'
 import { VaccinationSection } from './VaccinationSection'
 
@@ -29,6 +32,7 @@ function isValidLabNumber(val: unknown): val is number {
 }
 
 export function LabsTab() {
+  const { language, t } = useI18n()
   const [modalMode, setModalMode] = useState<'import' | 'manual' | null>(null)
   const [selectedMarker, setSelectedMarker] = useState<LabMarkerKey>('crp')
 
@@ -42,6 +46,7 @@ export function LabsTab() {
   const activeRange = getMarkerRange(activeMeta, patientSex)
 
   const chartData = useMemo(() => {
+    void language // dates traduites à la construction : à refaire quand la langue change
     const byDate = new Map<string, number>()
     for (const r of labResults ?? []) {
       const val = r[selectedMarker]
@@ -50,11 +55,11 @@ export function LabsTab() {
       }
     }
     return Array.from(byDate.entries()).map(([date, value]) => ({
-      dateLabel: formatShortDateFr(date),
+      dateLabel: formatShortDate(date),
       date,
       value,
     }))
-  }, [labResults, selectedMarker])
+  }, [labResults, selectedMarker, language])
 
   const latestByMarker = useMemo(() => {
     const result: Partial<Record<LabMarkerKey, LabResult>> = {}
@@ -101,10 +106,10 @@ export function LabsTab() {
           </div>
           <div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Bilans biologiques
+              {t('labs.title')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Suivez votre inflammation, bilan hépatique et NFS
+              {t('labs.subtitle')}
             </p>
           </div>
         </div>
@@ -116,7 +121,7 @@ export function LabsTab() {
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-semibold shadow-sm shadow-teal-600/20 transition-all"
           >
             <FileUp className="w-4 h-4" />
-            Importer PDF / Texte
+            {t('labs.import')}
           </button>
           <button
             type="button"
@@ -124,7 +129,7 @@ export function LabsTab() {
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50"
           >
             <Plus className="w-4 h-4" />
-            Saisie
+            {t('labs.manual')}
           </button>
         </div>
       </section>
@@ -150,10 +155,10 @@ export function LabsTab() {
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {meta.shortLabel}
+                    {t(`lab.${meta.key}.short`)}
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    {getMarkerRange(meta, patientSex).refText}
+                    {formatRefText(getMarkerRange(meta, patientSex).refText)}
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-baseline gap-1">
@@ -164,14 +169,16 @@ export function LabsTab() {
                         : 'text-slate-900 dark:text-white'
                     }`}
                   >
-                    {val !== undefined ? val : '—'}
+                    {val !== undefined ? formatNumber(val) : '—'}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     {meta.unit}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  {markerResult ? `Dernier : ${formatShortDateFr(markerResult.date)}` : 'Aucune donnée'}
+                  {markerResult
+                    ? t('labs.last', { date: formatShortDate(markerResult.date) })
+                    : t('labs.noData')}
                 </p>
               </button>
             )
@@ -185,10 +192,10 @@ export function LabsTab() {
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-teal-600 dark:text-teal-400" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Évolution : {activeMeta.label}
+              {t('labs.trend', { marker: t(`lab.${activeMeta.key}.label`) })}
             </h3>
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-              Réf : {activeRange.refText} {activeMeta.unit}
+              {t('labs.reference', { range: formatRefText(activeRange.refText) })} {activeMeta.unit}
             </span>
           </div>
         </div>
@@ -206,7 +213,7 @@ export function LabsTab() {
                   : 'bg-slate-100/90 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70'
               }`}
             >
-              {m.shortLabel}
+              {t(`lab.${m.key}.short`)}
             </button>
           ))}
         </div>
@@ -224,6 +231,7 @@ export function LabsTab() {
                 />
                 <YAxis
                   tick={{ fontSize: 11, fill: '#64748b' }}
+                  tickFormatter={(value) => formatNumber(Number(value))}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -233,7 +241,10 @@ export function LabsTab() {
                     border: '1px solid #e2e8f0',
                     fontSize: '12px',
                   }}
-                  formatter={(value) => [`${value} ${activeMeta.unit}`, activeMeta.shortLabel]}
+                  formatter={(value) => [
+                    `${formatNumber(Number(value))} ${activeMeta.unit}`,
+                    t(`lab.${activeMeta.key}.short`),
+                  ]}
                 />
                 {activeRange.maxRef !== undefined && (
                   <ReferenceLine
@@ -241,7 +252,7 @@ export function LabsTab() {
                     stroke="#f59e0b"
                     strokeDasharray="4 4"
                     label={{
-                      value: `Max ${activeRange.maxRef}`,
+                      value: t('labs.max', { value: formatNumber(activeRange.maxRef) }),
                       position: 'insideTopRight',
                       fill: '#d97706',
                       fontSize: 10,
@@ -261,8 +272,9 @@ export function LabsTab() {
           </div>
         ) : (
           <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-            Aucune donnée enregistrée pour <strong>{activeMeta.shortLabel}</strong>. Importez un
-            PDF ou ajoutez un bilan pour afficher la courbe.
+            <RichText
+              text={t('labs.emptyChart', { marker: t(`lab.${activeMeta.key}.short`) })}
+            />
           </div>
         )}
       </section>
@@ -270,33 +282,32 @@ export function LabsTab() {
       {/* Results Table */}
       <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
-          Historique des bilans ({reversedResults.length})
+          {t('labs.history', { count: reversedResults.length })}
         </h3>
 
         {reversedResults.length === 0 ? (
           <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
-            Votre tableau est vide. Cliquez sur <strong>Importer PDF / Texte</strong> pour charger
-            votre premier compte-rendu (ex: Biogroup).
+            <RichText text={t('labs.emptyTable')} />
           </p>
         ) : (
           <div className="overflow-x-auto -mx-2 px-2">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-slate-200/80 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-                  <th className="py-2.5 pr-3 font-semibold">Date</th>
+                  <th className="py-2.5 pr-3 font-semibold">{t('labs.date')}</th>
                   {LAB_MARKERS.map((m) => (
                     <th key={m.key} className="py-2.5 px-2 font-semibold whitespace-nowrap">
-                      {m.shortLabel}
+                      {t(`lab.${m.key}.short`)}
                     </th>
                   ))}
-                  <th className="py-2.5 pl-2 text-right font-semibold">Action</th>
+                  <th className="py-2.5 pl-2 text-right font-semibold">{t('labs.action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                 {reversedResults.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                     <td className="py-3 pr-3 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
-                      {formatShortDateFr(row.date)}
+                      {formatShortDate(row.date)}
                     </td>
                     {LAB_MARKERS.map((m) => {
                       const rawVal = row[m.key]
@@ -312,7 +323,7 @@ export function LabsTab() {
                                   : 'text-slate-700 dark:text-slate-200'
                               }`}
                             >
-                              {val}
+                              {formatNumber(val)}
                             </span>
                           ) : (
                             <span className="text-slate-300 dark:text-slate-600">—</span>
@@ -326,8 +337,8 @@ export function LabsTab() {
                           <button
                             type="button"
                             onClick={() => handleOpenStoredPdf(row.pdfBlob!, row.pdfFileName)}
-                            title={row.pdfFileName || 'Ouvrir le PDF enregistré'}
-                            aria-label="Ouvrir le PDF"
+                            title={row.pdfFileName || t('labs.openStoredPdf')}
+                            aria-label={t('labs.openPdf')}
                             className="p-1.5 rounded-lg text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors"
                           >
                             <FileText className="w-4 h-4" />
@@ -336,7 +347,7 @@ export function LabsTab() {
                         <button
                           type="button"
                           onClick={() => handleDelete(row.id)}
-                          aria-label="Supprimer le bilan"
+                          aria-label={t('labs.delete')}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />

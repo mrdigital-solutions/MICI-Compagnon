@@ -2,6 +2,8 @@ import { CalendarCheck2 } from 'lucide-react'
 import { useState } from 'react'
 import { db, initializeInjectionSchedule } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
+import { LanguageSwitcher } from '../Common/LanguageSwitcher'
 import { SaveError } from '../Common/SaveError'
 import type { InjectionSite } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
@@ -19,10 +21,10 @@ interface SetupScheduleModalProps {
   onDone: () => void
   onCancel?: () => void
   /**
-   * Affiche le 2e traitement (combothérapie). Activé à la première ouverture ;
-   * désactivé pour « Replanifier », où les Paramètres le gèrent déjà.
+   * Première ouverture : affiche le choix de la langue et le 2e traitement (combothérapie).
+   * Désactivé pour « Replanifier », où les Paramètres les gèrent déjà.
    */
-  includeSecondary?: boolean
+  firstLaunch?: boolean
 }
 
 export function SetupScheduleModal({
@@ -30,8 +32,9 @@ export function SetupScheduleModal({
   initialCycleDays = 14,
   onDone,
   onCancel,
-  includeSecondary = false,
+  firstLaunch = false,
 }: SetupScheduleModalProps) {
+  const { t } = useI18n()
   const [treatmentName, setTreatmentName] = useState<string>(initialTreatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(
     () => !isPresetTreatment(initialTreatmentName),
@@ -55,7 +58,7 @@ export function SetupScheduleModal({
     try {
       // Enregistré en premier : générer le calendrier ferme la fenêtre de première ouverture
       const secondaryName = secondary.name.trim()
-      if (includeSecondary && secondaryName) {
+      if (firstLaunch && secondaryName) {
         await withSaveTimeout(() =>
           db.settings.update('default', {
             secondaryTreatmentName: secondaryName,
@@ -82,16 +85,21 @@ export function SetupScheduleModal({
 
   return (
     <div className="rounded-3xl bg-[#FFFCF8]/90 dark:bg-slate-900 border border-amber-200/60 dark:border-slate-800 p-5 shadow-sm">
+      {firstLaunch && (
+        <div className="mb-4">
+          <LanguageSwitcher />
+        </div>
+      )}
       <div className="flex items-center gap-3 mb-4">
         <div className="p-2.5 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
           <CalendarCheck2 className="w-6 h-6" />
         </div>
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            Planifier votre traitement
+            {t('setup.title')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Configurez votre traitement et votre prochaine prise pour générer le calendrier.
+            {t('setup.subtitle')}
           </p>
         </div>
       </div>
@@ -102,7 +110,7 @@ export function SetupScheduleModal({
             htmlFor="setup-treatment"
             className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
           >
-            Traitement principal
+            {t('treatment.main')}
           </label>
           <TreatmentSelect
             id="setup-treatment"
@@ -117,7 +125,7 @@ export function SetupScheduleModal({
           />
         </div>
 
-        {includeSecondary && (
+        {firstLaunch && (
           <SecondaryTreatmentFields
             id="setup-secondary-treatment"
             value={secondary}
@@ -127,7 +135,9 @@ export function SetupScheduleModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-              {isOralTreatment(treatmentName) ? 'Prochaine prise' : 'Prochaine injection'}
+              {isOralTreatment(treatmentName)
+                ? t('treatment.nextDose')
+                : t('treatment.nextInjection')}
             </label>
             <input
               type="date"
@@ -139,7 +149,7 @@ export function SetupScheduleModal({
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-              Cycle principal (en jours)
+              {t('treatment.mainCycle')}
             </label>
             <input
               type="number"
@@ -156,7 +166,7 @@ export function SetupScheduleModal({
         {!isOralTreatment(treatmentName) && (
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              Dernière zone utilisée (pour calculer la rotation)
+              {t('setup.lastSite')}
             </label>
             <InjectionSiteSelector value={lastSite} onChange={setLastSite} />
           </div>
@@ -171,7 +181,7 @@ export function SetupScheduleModal({
               onClick={onCancel}
               className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
             >
-              Annuler
+              {t('common.cancel')}
             </button>
           )}
           <button
@@ -179,7 +189,7 @@ export function SetupScheduleModal({
             disabled={saving}
             className="flex-1 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
           >
-            {saving ? 'Génération...' : 'Générer le calendrier'}
+            {saving ? t('setup.submitting') : t('setup.submit')}
           </button>
         </div>
       </form>

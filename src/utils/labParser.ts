@@ -1,3 +1,4 @@
+import { formatNumber, t } from '../i18n'
 import type { LabResult, PatientSex } from '../types'
 import { getTodayKey } from './dateUtils'
 
@@ -19,8 +20,6 @@ export interface LabRange {
 
 export interface LabMarkerMeta extends LabRange {
   key: LabMarkerKey
-  label: string
-  shortLabel: string
   unit: string
   color: string
   /** Valeurs de référence propres aux femmes, si elles diffèrent */
@@ -34,8 +33,6 @@ export interface LabMarkerMeta extends LabRange {
 export const LAB_MARKERS: LabMarkerMeta[] = [
   {
     key: 'crp',
-    label: 'CRP (Protéine C Réactive)',
-    shortLabel: 'CRP',
     unit: 'mg/L',
     refText: '< 5.0',
     maxRef: 5,
@@ -43,8 +40,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'calprotectin',
-    label: 'Calprotectine fécale',
-    shortLabel: 'Calprotectine',
     unit: 'µg/g',
     refText: '< 50',
     maxRef: 50,
@@ -52,8 +47,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'alat',
-    label: 'ALAT (TGP)',
-    shortLabel: 'ALAT',
     unit: 'U/L',
     refText: '< 50',
     maxRef: 50,
@@ -62,8 +55,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'asat',
-    label: 'ASAT (TGO)',
-    shortLabel: 'ASAT',
     unit: 'U/L',
     refText: '< 50',
     maxRef: 50,
@@ -72,8 +63,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'ggt',
-    label: 'GGT',
-    shortLabel: 'GGT',
     unit: 'U/L',
     refText: '< 60',
     maxRef: 60,
@@ -82,8 +71,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'leukocytes',
-    label: 'Leucocytes',
-    shortLabel: 'Leucocytes',
     unit: 'G/L',
     refText: '4.10 – 10.80',
     minRef: 4.1,
@@ -92,8 +79,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'erythrocytes',
-    label: 'Hématies',
-    shortLabel: 'Hématies',
     unit: 'T/L',
     refText: '4.39 – 5.68',
     minRef: 4.39,
@@ -103,8 +88,6 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
   },
   {
     key: 'vgm',
-    label: 'V.G.M.',
-    shortLabel: 'VGM',
     unit: 'fL',
     refText: '80.2 – 95.0',
     minRef: 80.2,
@@ -112,6 +95,13 @@ export const LAB_MARKERS: LabMarkerMeta[] = [
     color: '#059669',
   },
 ]
+
+/** Plage de référence écrite avec le séparateur décimal de la langue (« < 5,0 »). */
+export function formatRefText(refText: string): string {
+  return refText.replace(/\d+(?:\.(\d+))?/g, (num, decimals: string | undefined) =>
+    formatNumber(Number(num), { minimumFractionDigits: decimals?.length ?? 0 }),
+  )
+}
 
 /** Plage de référence à utiliser selon le sexe renseigné dans les paramètres. */
 export function getMarkerRange(meta: LabMarkerMeta, sex?: PatientSex): LabRange {
@@ -234,16 +224,18 @@ export function parseLabText(rawText: string): ParsedLabDraft {
     .replace(/\([^)]{1,120}\)/g, ' ')
     .replace(/\s+/g, ' ')
 
-  function keep(label: string, m: MarkerMatch | undefined, unit: string): number | undefined {
+  function keep(marker: string, m: MarkerMatch | undefined, unit: string): number | undefined {
     if (!m) return undefined
     if (m.qualifier) {
-      remarks.push(`${label} ${m.qualifier} ${m.value} ${unit} (sous le seuil de détection)`)
+      remarks.push(
+        t('lab.belowDetection', { marker, value: `${m.qualifier} ${formatNumber(m.value)} ${unit}` }),
+      )
     }
     return m.value
   }
 
   const crp = keep(
-    'CRP',
+    t('lab.crp.short'),
     extractFromAllMatches(
       cleaned,
       new RegExp(
@@ -266,7 +258,7 @@ export function parseLabText(rawText: string): ParsedLabDraft {
   if (calproWithUnit) {
     const unit = (calproWithUnit.unit ?? '').replace(/\s+/g, '').toLowerCase()
     if (unit === 'mg/g') calproWithUnit.value = round(calproWithUnit.value * 1000, 1)
-    calprotectin = keep('Calprotectine', calproWithUnit, 'µg/g')
+    calprotectin = keep(t('lab.calprotectin.short'), calproWithUnit, 'µg/g')
   } else {
     const calproNoUnit = extractFromAllMatches(
       cleaned,
@@ -275,9 +267,9 @@ export function parseLabText(rawText: string): ParsedLabDraft {
         'gi',
       ),
     )
-    calprotectin = keep('Calprotectine', calproNoUnit, 'µg/g')
+    calprotectin = keep(t('lab.calprotectin.short'), calproNoUnit, 'µg/g')
     if (calproNoUnit) {
-      remarks.push('Calprotectine lue sans unité : vérifiez la valeur sur le compte rendu')
+      remarks.push(t('lab.calproNoUnit'))
     }
   }
 
@@ -287,10 +279,10 @@ export function parseLabText(rawText: string): ParsedLabDraft {
       'gi',
     )
 
-  const alat = keep('ALAT', extractFromAllMatches(cleaned, enzyme(String.raw`ALAT|Transaminases\s+TGP`)), 'U/L')
-  const asat = keep('ASAT', extractFromAllMatches(cleaned, enzyme(String.raw`ASAT|Transaminases\s+TGO`)), 'U/L')
+  const alat = keep(t('lab.alat.short'), extractFromAllMatches(cleaned, enzyme(String.raw`ALAT|Transaminases\s+TGP`)), 'U/L')
+  const asat = keep(t('lab.asat.short'), extractFromAllMatches(cleaned, enzyme(String.raw`ASAT|Transaminases\s+TGO`)), 'U/L')
   const ggt = keep(
-    'GGT',
+    t('lab.ggt.short'),
     extractFromAllMatches(cleaned, enzyme(String.raw`GGT|Gamma[\s-]+Glutamyl[\s-]*Transpeptidase|Gamma[\s-]+GT`)),
     'U/L',
   )

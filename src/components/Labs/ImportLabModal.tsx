@@ -11,11 +11,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { db } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
 import { SaveError } from '../Common/SaveError'
 import type { PatientSex } from '../../types'
-import { formatDateFr, getTodayKey } from '../../utils/dateUtils'
+import { formatDate, getTodayKey } from '../../utils/dateUtils'
 import {
   LAB_MARKERS,
+  formatRefText,
   getMarkerRange,
   parseLabText,
   type LabMarkerKey,
@@ -30,6 +32,7 @@ interface ImportLabModalProps {
 }
 
 export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabModalProps) {
+  const { language, t, tn } = useI18n()
   const [mode, setMode] = useState<'pdf' | 'text' | 'manual'>(
     initialMode === 'manual' ? 'manual' : 'pdf',
   )
@@ -91,15 +94,15 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
     if (foundCount > 0) {
       setParseMessage({
         type: 'success',
-        text: `${foundCount} valeur${foundCount > 1 ? 's' : ''} extraite${foundCount > 1 ? 's' : ''} automatiquement. Cliquez sur « Enregistrer le bilan » en bas.`,
+        text: tn('import.found', foundCount),
       })
     } else {
       setParseMessage({
         type: 'warning',
         text:
           text.trim().length < 20
-            ? 'Ce PDF est une image scannée : le PDF est bien attaché, complétez vos chiffres ci-dessous puis cliquez sur « Enregistrer le bilan ».'
-            : 'Le PDF est attaché. Vérifiez ou complétez vos valeurs ci-dessous puis cliquez sur « Enregistrer le bilan ».',
+            ? t('import.scanned')
+            : t('import.check'),
       })
     }
   }
@@ -119,7 +122,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
     try {
       const { extractTextFromPdf } = await import('../../utils/pdfText')
       const text = await extractTextFromPdf(file)
-      applyParsedText(text, `Import PDF : ${file.name}`, {
+      applyParsedText(text, t('import.sourcePdf', { name: file.name }), {
         pdfFileName: file.name,
         pdfBlob,
       })
@@ -128,11 +131,11 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
         ...prev,
         pdfFileName: file.name,
         pdfBlob,
-        notes: prev.notes || `Import PDF : ${file.name}`,
+        notes: prev.notes || t('import.sourcePdf', { name: file.name }),
       }))
       setParseMessage({
         type: 'warning',
-        text: `PDF « ${file.name} » attaché. Complétez les valeurs ci-dessous puis cliquez sur « Enregistrer le bilan ».`,
+        text: t('import.attached', { name: file.name }),
       })
     } finally {
       setParsing(false)
@@ -159,7 +162,9 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
       if (existing.length > 0 && mergeConfirmedFor !== draft.date) {
         setMergeConfirmedFor(draft.date)
         setMergeWarning(
-          `Un bilan existe déjà le ${formatDateFr(draft.date, { day: 'numeric', month: 'long', year: 'numeric' })}. Les valeurs saisies vont le compléter (les valeurs remplies remplacent les anciennes). Cliquez à nouveau sur « Enregistrer » pour confirmer.`,
+          t('import.merge', {
+            date: formatDate(draft.date, { day: 'numeric', month: 'long', year: 'numeric' }),
+          }),
         )
         return
       }
@@ -208,16 +213,17 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Ajouter un bilan biologique
+                {t('import.title')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Extraction automatique dès la sélection du PDF
+                {t('import.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
@@ -236,7 +242,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Importer PDF
+              {t('import.modePdf')}
             </button>
             <button
               type="button"
@@ -247,7 +253,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Coller texte
+              {t('import.modeText')}
             </button>
             <button
               type="button"
@@ -258,9 +264,15 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Saisie manuelle
+              {t('import.modeManual')}
             </button>
           </div>
+
+          {language !== 'fr' && mode !== 'manual' && (
+            <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+              {t('import.frenchOnly')}
+            </p>
+          )}
 
           {mode === 'pdf' && (
             <div className="space-y-3">
@@ -278,13 +290,13 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                 <div className="text-center">
                   <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
                     {parsing
-                      ? 'Extraction automatique en cours...'
+                      ? t('import.parsing')
                       : draft.pdfFileName
-                        ? `PDF chargé : ${draft.pdfFileName}`
-                        : 'Toucher ici pour choisir votre PDF'}
+                        ? t('import.loaded', { name: draft.pdfFileName })
+                        : t('import.choosePdf')}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Les chiffres sont extraits tout de suite ci-dessous
+                    {t('import.choosePdfHelp')}
                   </p>
                 </div>
               </button>
@@ -302,7 +314,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
             <div className="space-y-2">
               <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <ClipboardPaste className="w-3.5 h-3.5 text-teal-600" />
-                Collez le texte de vos résultats (extrait automatiquement) :
+                {t('import.pasteLabel')}
               </label>
               <textarea
                 rows={3}
@@ -310,9 +322,9 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                 onChange={(e) => {
                   const val = e.target.value
                   setRawText(val)
-                  if (val.trim()) applyParsedText(val, 'Import texte')
+                  if (val.trim()) applyParsedText(val, t('import.sourceText'))
                 }}
-                placeholder="Collez ici le texte copié depuis votre PDF ou laboratoire..."
+                placeholder={t('import.pastePlaceholder')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
               />
             </div>
@@ -338,11 +350,10 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
           {showSexPrompt && (
             <div className="p-3 rounded-2xl border border-teal-200/80 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30 space-y-2">
               <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                Pour comparer vos résultats à la bonne norme, êtes-vous :
+                {t('import.sexPrompt')}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                Certaines normes (hématies, transaminases, GGT) diffèrent selon le sexe. Modifiable
-                à tout moment dans les Paramètres.
+                {t('import.sexHelp')}
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <button
@@ -350,21 +361,21 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                   onClick={() => handleChooseSex('F')}
                   className="py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
                 >
-                  Femme
+                  {t('settings.female')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleChooseSex('M')}
                   className="py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
                 >
-                  Homme
+                  {t('settings.male')}
                 </button>
                 <button
                   type="button"
                   onClick={handleSkipSex}
                   className="py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400"
                 >
-                  Ne pas préciser
+                  {t('import.sexSkip')}
                 </button>
               </div>
             </div>
@@ -374,7 +385,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
           <div className="space-y-3 pt-1">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                Date du bilan
+                {t('import.date')}
               </label>
               <input
                 type="date"
@@ -402,10 +413,10 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                   >
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <label className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                        {marker.shortLabel}
+                        {t(`lab.${marker.key}.short`)}
                       </label>
                       <span className="text-[10px] text-slate-400 shrink-0">
-                        {marker.unit} ({getMarkerRange(marker, patientSex).refText})
+                        {marker.unit} ({formatRefText(getMarkerRange(marker, patientSex).refText)})
                       </span>
                     </div>
                     <input
@@ -423,13 +434,13 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                Note (optionnel)
+                {t('import.note')}
               </label>
               <input
                 type="text"
                 value={draft.notes ?? ''}
                 onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))}
-                placeholder="Ex: Bilan mensuel avant gastro-entérologue"
+                placeholder={t('import.notePlaceholder')}
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
               />
             </div>
@@ -455,14 +466,14 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
             onClick={onClose}
             className="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
           >
-            Annuler
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             disabled={saving || parsing}
             className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm"
           >
-            {saving ? 'Enregistrement...' : 'Enregistrer le bilan'}
+            {saving ? t('common.saving') : t('import.save')}
           </button>
         </div>
       </form>

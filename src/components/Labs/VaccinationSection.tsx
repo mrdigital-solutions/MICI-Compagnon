@@ -3,8 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { db } from '../../db/database'
 import { quickWrite } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
+import { displayVaccine, storedVaccine } from '../../i18n/dataLabels'
 import type { VaccinationRecord } from '../../types'
-import { formatShortDateFr, getTodayKey } from '../../utils/dateUtils'
+import { formatShortDate, getTodayKey } from '../../utils/dateUtils'
 import { newId } from '../../utils/id'
 import {
   LIVE_VACCINES,
@@ -22,6 +24,7 @@ const TONE_STYLES: Record<VaccineStatusTone, string> = {
 }
 
 export function VaccinationSection() {
+  const { t } = useI18n()
   const settings = useLiveQuery(() => db.settings.get('default'), [])
   const records = useMemo(() => settings?.vaccinations ?? [], [settings])
   const today = getTodayKey()
@@ -33,7 +36,7 @@ export function VaccinationSection() {
   const [date, setDate] = useState(today)
   const [notes, setNotes] = useState('')
 
-  const vaccineName = choice === OTHER ? customName.trim() : choice
+  const vaccineName = choice === OTHER ? storedVaccine(customName) : choice
   const canSave = vaccineName.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today
 
   const history = useMemo(
@@ -72,9 +75,9 @@ export function VaccinationSection() {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Carnet de vaccination</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('vaccine.title')}</h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Vaccins recommandés avec une MICI
+              {t('vaccine.subtitle')}
             </p>
           </div>
         </div>
@@ -84,7 +87,7 @@ export function VaccinationSection() {
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
         >
           <Plus className="w-4 h-4" />
-          Ajouter
+          {t('vaccine.add')}
         </button>
       </div>
 
@@ -100,22 +103,22 @@ export function VaccinationSection() {
           >
             {VACCINE_PRESETS.map((p) => (
               <option key={p.id} value={p.name}>
-                {p.name}
+                {displayVaccine(p.name)}
               </option>
             ))}
-            <option value={OTHER}>Autre vaccin…</option>
+            <option value={OTHER}>{t('vaccine.other')}</option>
           </select>
           {choice === OTHER && (
             <input
               type="text"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
-              placeholder="Nom du vaccin (ex : Hépatite A)"
+              placeholder={t('vaccine.otherPlaceholder')}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
             />
           )}
           <label className="flex items-center justify-between gap-3 text-sm text-slate-700 dark:text-slate-200">
-            <span>Date</span>
+            <span>{t('vaccine.date')}</span>
             <input
               type="date"
               value={date}
@@ -128,7 +131,7 @@ export function VaccinationSection() {
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Note (facultatif : n° de lot, lieu…)"
+            placeholder={t('vaccine.notePlaceholder')}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
           />
           <div className="flex gap-2">
@@ -137,14 +140,14 @@ export function VaccinationSection() {
               onClick={() => setShowForm(false)}
               className="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
             >
-              Annuler
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={!canSave}
               className="flex-1 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold"
             >
-              Enregistrer
+              {t('common.save')}
             </button>
           </div>
         </form>
@@ -161,7 +164,7 @@ export function VaccinationSection() {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                  {preset.name}
+                  {displayVaccine(preset.name)}
                 </span>
                 <span
                   className={`shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${TONE_STYLES[status.tone]}`}
@@ -170,8 +173,10 @@ export function VaccinationSection() {
                 </span>
               </div>
               <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                {status.lastDate ? `Dernier : ${formatShortDateFr(status.lastDate)} · ` : ''}
-                {preset.advice}
+                {status.lastDate
+                  ? `${t('vaccine.last', { date: formatShortDate(status.lastDate) })} · `
+                  : ''}
+                {t(`vaccine.advice.${preset.id}`)}
               </p>
             </li>
           )
@@ -187,7 +192,7 @@ export function VaccinationSection() {
         >
           <span className="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            Vaccins vivants interdits sous immunosuppresseurs
+            {t('vaccine.liveTitle')}
           </span>
           <ChevronDown
             className={`w-4 h-4 shrink-0 text-rose-700 dark:text-rose-300 transition-transform ${showLive ? 'rotate-180' : ''}`}
@@ -197,12 +202,11 @@ export function VaccinationSection() {
           <div className="px-3 pb-3 space-y-1.5 text-[11px] leading-relaxed text-rose-900 dark:text-rose-200">
             <ul className="list-disc pl-4">
               {LIVE_VACCINES.map((v) => (
-                <li key={v}>{v}</li>
+                <li key={v}>{t(v)}</li>
               ))}
             </ul>
             <p>
-              Sous biothérapie, Imurel ou méthotrexate, ces vaccins sont contre-indiqués. Signalez
-              toujours votre traitement avant un vaccin, surtout avant un voyage.
+              {t('vaccine.liveWarning')}
             </p>
           </div>
         )}
@@ -211,7 +215,7 @@ export function VaccinationSection() {
       {history.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Historique
+            {t('vaccine.history')}
           </p>
           {history.map((r) => (
             <div
@@ -220,9 +224,9 @@ export function VaccinationSection() {
             >
               <div className="min-w-0">
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  {formatShortDateFr(r.date)}
+                  {formatShortDate(r.date)}
                 </span>
-                <span className="text-slate-600 dark:text-slate-300"> · {r.vaccine}</span>
+                <span className="text-slate-600 dark:text-slate-300"> · {displayVaccine(r.vaccine)}</span>
                 {r.notes && (
                   <span className="block truncate text-slate-400">{r.notes}</span>
                 )}
@@ -230,7 +234,10 @@ export function VaccinationSection() {
               <button
                 type="button"
                 onClick={() => handleDelete(r.id)}
-                aria-label={`Supprimer ${r.vaccine} du ${formatShortDateFr(r.date)}`}
+                aria-label={t('vaccine.delete', {
+                  vaccine: displayVaccine(r.vaccine),
+                  date: formatShortDate(r.date),
+                })}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
               >
                 <Trash2 className="w-4 h-4" />
@@ -241,8 +248,7 @@ export function VaccinationSection() {
       )}
 
       <p className="text-[10px] leading-relaxed text-slate-400">
-        Informations générales : votre calendrier de vaccination se décide avec votre médecin ou
-        votre gastro-entérologue.
+        {t('vaccine.disclaimer')}
       </p>
     </section>
   )

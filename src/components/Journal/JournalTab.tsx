@@ -1,12 +1,14 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
-import { addDays, formatDateFr, getTodayKey } from '../../utils/dateUtils'
+import { useI18n } from '../../i18n'
+import { addDays, formatDate, getTodayKey } from '../../utils/dateUtils'
 import { DailyJournalForm } from './DailyJournalSheet'
 import { NotesPanel } from './NotesPanel'
 
 type JournalView = 'day' | 'notes'
 
 export function JournalTab() {
+  const { t } = useI18n()
   const [dateKey, setDateKey] = useState<string>(getTodayKey())
   const [view, setView] = useState<JournalView>('day')
   const today = getTodayKey()
@@ -16,8 +18,8 @@ export function JournalTab() {
       <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
         {(
           [
-            { id: 'day', label: 'Journal du jour' },
-            { id: 'notes', label: 'Notes & questions' },
+            { id: 'day', label: t('journal.viewDay') },
+            { id: 'notes', label: t('journal.viewNotes') },
           ] as const
         ).map((v) => (
           <button
@@ -49,17 +51,17 @@ export function JournalTab() {
             type="button"
             onClick={() => setDateKey((d) => addDays(d, -1))}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Jour précédent"
+            aria-label={t('journal.prevDay')}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
           <div className="text-center">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400">
-              {dateKey === today ? "Aujourd'hui" : 'Journal quotidien'}
+              {dateKey === today ? t('common.today') : t('journal.daily')}
             </p>
             <h2 className="text-sm font-bold capitalize text-slate-900 dark:text-white">
-              {formatDateFr(dateKey)}
+              {formatDate(dateKey)}
             </h2>
           </div>
 
@@ -67,7 +69,7 @@ export function JournalTab() {
             type="button"
             onClick={() => setDateKey((d) => addDays(d, 1))}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Jour suivant"
+            aria-label={t('journal.nextDay')}
           >
             <ChevronRight className="w-4 h-4" />
           </button>

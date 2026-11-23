@@ -1,6 +1,6 @@
 import { Moon, Settings, ShieldAlert, Sun, Wind } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react'
 import { CalendarTab } from './components/Calendar/CalendarTab'
 import { SetupScheduleModal } from './components/Calendar/SetupScheduleModal'
 import { EmergencyCardModal } from './components/Emergency/EmergencyCardModal'
@@ -15,6 +15,8 @@ import { DbHealthBanner } from './components/Common/DbHealthBanner'
 import { InstallBanner } from './components/Common/InstallBanner'
 import { DEFAULT_SETTINGS, db, ensureDefaultSettings } from './db/database'
 import { quickWrite } from './db/dbHealth'
+import { initLanguage, useI18n } from './i18n'
+import { displayTreatment } from './i18n/dataLabels'
 import type { AppTab } from './types'
 import { triggerLocalReminderIfNeeded } from './utils/notifications'
 
@@ -27,6 +29,7 @@ const ReportTab = lazy(() =>
 )
 
 export function App() {
+  const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<AppTab>('calendar')
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -41,6 +44,11 @@ export function App() {
   useEffect(() => {
     ensureDefaultSettings().catch(() => {})
   }, [])
+
+  // Avant l'affichage : évite de montrer la première ouverture dans la mauvaise langue
+  useLayoutEffect(() => {
+    if (settings) initLanguage(settings.onboardingCompleted)
+  }, [settings])
 
   const currentSettings = settings ?? DEFAULT_SETTINGS
 
@@ -77,15 +85,15 @@ export function App() {
             <div className="flex items-center gap-2.5">
               <img
                 src="./logo-round.png"
-                alt="MICI Compagnon"
+                alt={t('app.name')}
                 className="w-10 h-10 rounded-full shadow-sm shrink-0"
               />
               <div>
                 <h1 className="text-sm font-bold leading-tight text-slate-900 dark:text-white">
-                  MICI Compagnon
+                  {t('app.name')}
                 </h1>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                  {currentSettings.treatmentName} · Bien-être & traitement
+                  {displayTreatment(currentSettings.treatmentName)} · {t('app.tagline')}
                 </p>
               </div>
             </div>
@@ -94,7 +102,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setBreathingOpen(true)}
-                aria-label="Pause respiration calme"
+                aria-label={t('header.breathing')}
                 className="p-2 rounded-xl text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
               >
                 <Wind className="w-5 h-5" />
@@ -102,7 +110,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setEmergencyOpen(true)}
-                aria-label="Carte urgence"
+                aria-label={t('header.emergency')}
                 className="p-2 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
               >
                 <ShieldAlert className="w-5 h-5" />
@@ -110,7 +118,7 @@ export function App() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label="Changer de thème"
+                aria-label={t('header.theme')}
                 className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors"
               >
                 {currentSettings.theme === 'dark' ? (
@@ -122,7 +130,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                aria-label="Paramètres"
+                aria-label={t('header.settings')}
                 className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors"
               >
                 <Settings className="w-5 h-5" />
@@ -136,27 +144,27 @@ export function App() {
             <button
               type="button"
               onClick={() => setBreathingOpen(true)}
-              aria-label="Pause respiration calme"
-              title="Pause respiration apaisante"
+              aria-label={t('header.breathing')}
+              title={t('header.breathingTitle')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50/90 dark:bg-sky-950/40 hover:bg-sky-100 transition-colors"
             >
               <Wind className="w-4 h-4" />
-              Calme
+              {t('header.breathingShort')}
             </button>
             <button
               type="button"
               onClick={() => setEmergencyOpen(true)}
-              aria-label="Carte urgence"
-              title="Carte Urgence & Infos médicales"
+              aria-label={t('header.emergency')}
+              title={t('header.emergencyTitle')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100 transition-colors"
             >
               <ShieldAlert className="w-4 h-4" />
-              Urgence
+              {t('header.emergencyShort')}
             </button>
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Changer de thème"
+              aria-label={t('header.theme')}
               className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors"
             >
               {currentSettings.theme === 'dark' ? (
@@ -168,7 +176,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              aria-label="Paramètres"
+              aria-label={t('header.settings')}
               className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors"
             >
               <Settings className="w-5 h-5" />
@@ -189,7 +197,7 @@ export function App() {
         <Suspense
           fallback={
             <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              Chargement...
+              {t('app.loading')}
             </p>
           }
         >
@@ -231,7 +239,7 @@ export function App() {
             <SetupScheduleModal
               initialTreatmentName={currentSettings.treatmentName}
               initialCycleDays={currentSettings.cycleDays}
-              includeSecondary
+              firstLaunch
               onDone={() => {}}
             />
           </div>

@@ -1,4 +1,6 @@
 import { TREATMENT_PRESETS, type TreatmentPreset } from '../../config/support'
+import { useI18n } from '../../i18n'
+import { displayTreatment } from '../../i18n/dataLabels'
 
 const CUSTOM_VALUE = '__custom__'
 const NONE_VALUE = ''
@@ -35,9 +37,10 @@ export function TreatmentSelect({
   isCustom,
   onChange,
   allowNone = false,
-  customPlaceholder = 'Nom et dosage du traitement...',
+  customPlaceholder,
   required = false,
 }: TreatmentSelectProps) {
+  const { t, tn } = useI18n()
   const selectValue = isCustom ? CUSTOM_VALUE : value
 
   function handleSelect(val: string) {
@@ -45,7 +48,7 @@ export function TreatmentSelect({
       onChange({ name: '', isCustom: false })
     } else if (val === CUSTOM_VALUE) {
       // Garde le nom courant comme point de départ de la saisie libre
-      onChange({ name: value, isCustom: true })
+      onChange({ name: displayTreatment(value), isCustom: true })
     } else {
       onChange({
         name: val,
@@ -63,21 +66,21 @@ export function TreatmentSelect({
         onChange={(e) => handleSelect(e.target.value)}
         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
       >
-        {allowNone && <option value={NONE_VALUE}>Aucun</option>}
+        {allowNone && <option value={NONE_VALUE}>{t('treatment.none')}</option>}
         {TREATMENT_PRESETS.map((p) => (
           <option key={p.name} value={p.name}>
-            {p.name} ({p.cycleDays} j)
+            {tn('treatment.optionWithCycle', p.cycleDays, { name: displayTreatment(p.name) })}
           </option>
         ))}
-        <option value={CUSTOM_VALUE}>Autre traitement (saisie libre)...</option>
+        <option value={CUSTOM_VALUE}>{t('treatment.other')}</option>
       </select>
       {isCustom && (
         <input
           type="text"
           value={value}
           onChange={(e) => onChange({ name: e.target.value, isCustom: true })}
-          placeholder={customPlaceholder}
-          aria-label="Nom du traitement"
+          placeholder={customPlaceholder ?? t('treatment.customPlaceholder')}
+          aria-label={t('treatment.nameLabel')}
           required={required}
           className="mt-2 w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
         />

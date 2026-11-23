@@ -1,3 +1,5 @@
+import { getLocale } from '../i18n'
+
 export function toDateKey(date: Date): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -27,29 +29,36 @@ export function getTodayKey(): string {
   return toDateKey(new Date())
 }
 
-export function formatDateFr(
-  key: string,
-  options: Intl.DateTimeFormatOptions = {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  },
-): string {
-  const date = parseDateKey(key)
-  return new Intl.DateTimeFormat('fr-FR', options).format(date)
+const LONG_DATE: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }
+
+/** Date dans la langue de l'application. */
+export function formatDate(key: string, options: Intl.DateTimeFormatOptions = LONG_DATE): string {
+  return new Intl.DateTimeFormat(getLocale(), options).format(parseDateKey(key))
 }
 
-export function formatShortDateFr(key: string): string {
-  return formatDateFr(key, { day: 'numeric', month: 'short' })
+export function formatShortDate(key: string): string {
+  return formatDate(key, { day: 'numeric', month: 'short' })
 }
 
-export function formatMonthYearFr(year: number, month: number): string {
-  const date = new Date(year, month, 1, 12, 0, 0)
-  const formatted = new Intl.DateTimeFormat('fr-FR', {
-    month: 'long',
-    year: 'numeric',
-  }).format(date)
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1)
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export function formatMonthYear(year: number, month: number): string {
+  return capitalize(
+    new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(
+      new Date(year, month, 1, 12, 0, 0),
+    ),
+  )
+}
+
+/** Jours de la semaine abrégés, du lundi au dimanche (ordre de la grille du mois). */
+export function getWeekdayLabels(): string[] {
+  const format = new Intl.DateTimeFormat(getLocale(), { weekday: 'short' })
+  // Le 1er janvier 2024 est un lundi
+  return Array.from({ length: 7 }, (_, i) =>
+    capitalize(format.format(new Date(2024, 0, 1 + i, 12)).replace('.', '')),
+  )
 }
 
 export interface CalendarCell {

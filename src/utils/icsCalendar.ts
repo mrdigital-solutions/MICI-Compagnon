@@ -1,4 +1,6 @@
 import { getSiteLabel } from '../db/database'
+import { getLanguage, t } from '../i18n'
+import { displayTreatment } from '../i18n/dataLabels'
 import type { InjectionRecord } from '../types'
 import { isOralTreatment } from './treatment'
 
@@ -34,19 +36,20 @@ export function buildInjectionIcs(
   now: Date = new Date(),
 ): string {
   const hour = /^\d{2}:\d{2}$/.test(reminderHour) ? reminderHour : '09:00'
-  const oral = isOralTreatment(treatmentName)
-  const intake = oral ? 'Prise' : 'Injection'
-  const siteLabel = getSiteLabel(injection.site)
-  const label = oral ? `${intake} ${treatmentName}` : `${intake} ${treatmentName} (${siteLabel})`
-  const description = oral
-    ? `${intake} de ${treatmentName} prévue aujourd'hui.`
-    : `Zone recommandée : ${siteLabel}. Vérifier l'absence de fièvre ou d'infection avant l'injection.`
+  const kind = isOralTreatment(treatmentName) ? 'oral' : 'injection'
+  const vars = {
+    treatment: displayTreatment(treatmentName),
+    site: getSiteLabel(injection.site),
+  }
+  const label = t(`ics.label.${kind}`, vars)
+  const description = t(`ics.description.${kind}`, vars)
+  // L'identifiant ne dépend pas de la langue : réimporter met à jour le même évènement
   const uid = `mici-compagnon-${injection.scheduledDate}-${injection.id ?? 'next'}@local`
 
   const icsLines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//MICI Compagnon//FR',
+    `PRODID:-//${t('app.name')}//${getLanguage().toUpperCase()}`,
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${uid}`,
@@ -59,13 +62,13 @@ export function buildInjectionIcs(
     'BEGIN:VALARM',
     'TRIGGER:PT0M',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeIcsText(`Jour J : ${label}`)}`,
+    `DESCRIPTION:${escapeIcsText(t('ics.alarmToday', { label }))}`,
     'END:VALARM',
     // Rappel la veille (J-1) à la même heure (-24h)
     'BEGIN:VALARM',
     'TRIGGER:-P1D',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeIcsText(`Demain : ${label}`)}`,
+    `DESCRIPTION:${escapeIcsText(t('ics.alarmTomorrow', { label }))}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
@@ -85,7 +88,7 @@ export function downloadInjectionIcs(
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `rappel-${injection.scheduledDate}.ics`
+  a.download = t('ics.fileName', { date: injection.scheduledDate })
   a.click()
   // Libération différée : Safari annule le téléchargement si l'URL est révoquée immédiatement
   window.setTimeout(() => URL.revokeObjectURL(url), 10000)

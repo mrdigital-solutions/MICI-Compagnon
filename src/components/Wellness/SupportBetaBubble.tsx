@@ -1,6 +1,8 @@
 import { Coffee, ExternalLink, X } from 'lucide-react'
 import { useState } from 'react'
 import { DONATION_URL } from '../../config/support'
+import { useI18n } from '../../i18n'
+import { RichText } from '../Common/RichText'
 
 const DISMISS_KEY = 'mici_support_bubble_hidden_v2'
 
@@ -9,6 +11,7 @@ interface SupportBetaBubbleProps {
 }
 
 export function SupportBetaBubble({ visible }: SupportBetaBubbleProps) {
+  const { t } = useI18n()
   const [closedForSession, setClosedForSession] = useState(false)
   const [permanentlyHidden, setPermanentlyHidden] = useState(
     () => typeof window !== 'undefined' && localStorage.getItem(DISMISS_KEY) === '1',
@@ -33,17 +36,17 @@ export function SupportBetaBubble({ visible }: SupportBetaBubbleProps) {
             </div>
             <div>
               <p className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
-                Soutenir MICI Compagnon
+                {t('supportBubble.title')}
               </p>
               <p className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
-                Bêta gratuite · Accès à vie offert aux donateurs
+                {t('supportBubble.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setClosedForSession(true)}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="p-1 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
@@ -51,8 +54,7 @@ export function SupportBetaBubble({ visible }: SupportBetaBubbleProps) {
         </div>
 
         <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-          Votre don aide à financer les frais et l'évolution de l'appli. En remerciement, chaque
-          soutien sur Ko-fi recevra <strong>l'accès à vie offert par e-mail</strong> à la sortie !
+          <RichText text={t('supportBubble.text')} />
         </p>
 
         <div className="flex items-center gap-2">
@@ -64,7 +66,7 @@ export function SupportBetaBubble({ visible }: SupportBetaBubbleProps) {
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold shadow-xs transition-all"
           >
             <Coffee className="w-3.5 h-3.5" />
-            Soutenir sur Ko-fi
+            {t('supportBubble.button')}
             <ExternalLink className="w-3 h-3" />
           </a>
           <button
@@ -72,7 +74,7 @@ export function SupportBetaBubble({ visible }: SupportBetaBubbleProps) {
             onClick={() => setClosedForSession(true)}
             className="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200/70"
           >
-            Plus tard
+            {t('supportBubble.later')}
           </button>
         </div>
 
@@ -81,7 +83,7 @@ export function SupportBetaBubble({ visible }: SupportBetaBubbleProps) {
           onClick={handleNeverShow}
           className="w-full text-center text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
         >
-          Ne plus afficher ce message
+          {t('supportBubble.never')}
         </button>
       </div>
     </div>

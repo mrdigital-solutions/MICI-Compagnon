@@ -16,10 +16,10 @@ import { useEffect, useRef, useState } from 'react'
 import {
   APP_VERSION,
   COPYRIGHT,
-  CHANGELOG,
   DONATION_URL,
   FEEDBACK_URL,
 } from '../../config/support'
+import { CHANGELOG } from '../../config/changelog'
 import {
   BackupFormatError,
   applyInjectionZonesToPlanned,
@@ -32,13 +32,14 @@ import {
   type ParsedBackup,
 } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { clearLanguage, useI18n } from '../../i18n'
 import {
   INJECTION_ZONE_OPTIONS,
   type AppSettings,
   type InjectionZonePreference,
   type PatientSex,
 } from '../../types'
-import { formatDateFr, getTodayKey, toDateKey } from '../../utils/dateUtils'
+import { formatDate, getTodayKey, toDateKey } from '../../utils/dateUtils'
 import { isOralTreatment, isPresetTreatment } from '../../utils/treatment'
 import {
   isNotificationSupported,
@@ -52,6 +53,8 @@ import {
 } from '../../utils/pwaInstall'
 import { SetupScheduleModal } from '../Calendar/SetupScheduleModal'
 import { InstallHelp } from '../Common/InstallHelp'
+import { LanguageSwitcher } from '../Common/LanguageSwitcher'
+import { RichText } from '../Common/RichText'
 import { SecondaryTreatmentFields } from '../Treatment/SecondaryTreatmentFields'
 import { TreatmentSelect } from '../Treatment/TreatmentSelect'
 
@@ -61,6 +64,7 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ settings, onClose }: SettingsModalProps) {
+  const { language, t } = useI18n()
   const [treatmentName, setTreatmentName] = useState(settings.treatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(
     () => !isPresetTreatment(settings.treatmentName),
@@ -123,7 +127,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   async function handleSaveSettings() {
     try {
       await saveSettings()
-      setFeedback('Paramètres enregistrés.')
+      setFeedback(t('settings.saved'))
       setTimeout(() => setFeedback(null), 2000)
     } catch (err) {
       setFeedback(describeSaveError(err))
@@ -174,7 +178,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `mici-compagnon-sauvegarde-${getTodayKey()}.json`
+    a.download = t('settings.backup.fileName', { date: getTodayKey() })
     a.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 10000)
   }
@@ -193,8 +197,8 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
       setPendingBackup(null)
       setFeedback(
         err instanceof BackupFormatError
-          ? `Erreur : ${err.message}`
-          : 'Erreur : impossible de lire ce fichier.',
+          ? t('settings.backup.error', { message: err.message })
+          : t('settings.backup.unreadable'),
       )
     }
   }
@@ -206,10 +210,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
     try {
       await withSaveTimeout(() => restoreBackup(pendingBackup), 30_000)
       setPendingBackup(null)
-      setFeedback('Sauvegarde restaurée avec succès.')
+      setFeedback(t('settings.backup.restored'))
     } catch (err) {
       setFeedback(
-        `Erreur pendant la restauration : vos données actuelles sont conservées. ${describeSaveError(err)}`,
+        t('settings.backup.restoreError', { message: describeSaveError(err) }),
       )
     } finally {
       setImporting(false)
@@ -251,6 +255,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
       setFeedback(describeSaveError(err))
       return
     }
+    clearLanguage()
     window.location.reload()
   }
 
@@ -259,11 +264,12 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
       <div className="w-full max-w-md max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            Paramètres & Sauvegarde
+            {t('settings.title')}
           </h2>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
@@ -280,6 +286,8 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
             />
           ) : (
             <>
+              <LanguageSwitcher />
+
               {/* Treatment & cycle (grouped cleanly at the top) */}
               <div className="space-y-3">
                 <div>
@@ -287,7 +295,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     htmlFor="settings-treatment"
                     className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
                   >
-                    Traitement principal
+                    {t('treatment.main')}
                   </label>
                   <TreatmentSelect
                     id="settings-treatment"
@@ -319,7 +327,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                    Cycle principal (en jours)
+                    {t('treatment.mainCycle')}
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -336,7 +344,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      Replanifier
+                      {t('settings.reschedule')}
                     </button>
                   </div>
                 </div>
@@ -346,7 +354,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       htmlFor="settings-injection-zones"
                       className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
                     >
-                      Zones d'injection préférées
+                      {t('settings.zones')}
                     </label>
                     <select
                       id="settings-injection-zones"
@@ -354,24 +362,24 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       onChange={(e) => setInjectionZones(e.target.value as InjectionZonePreference)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
                     >
-                      {INJECTION_ZONE_OPTIONS.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.label}
+                      {INJECTION_ZONE_OPTIONS.map((zone) => (
+                        <option key={zone} value={zone}>
+                          {t(`zones.${zone}`)}
                         </option>
                       ))}
                     </select>
                     <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      La zone suggérée pour chaque injection alterne uniquement entre ces zones.
+                      {t('settings.zonesHelp')}
                     </p>
                   </div>
                 )}
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Stock & rendez-vous
+                    {t('settings.stockAndAppointments')}
                   </p>
                   {!isOralTreatment(treatmentName) && (
                     <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                      <span>Stylos en stock</span>
+                      <span>{t('settings.pens')}</span>
                       <input
                         type="number"
                         min={0}
@@ -383,7 +391,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     </label>
                   )}
                   <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                    <span className="min-w-0 leading-snug">Prochain RDV gastro</span>
+                    <span className="min-w-0 leading-snug">{t('settings.nextGastro')}</span>
                     <input
                       type="date"
                       value={nextDoctorAppointment}
@@ -392,7 +400,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     />
                   </label>
                   <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                    <span className="min-w-0 leading-snug">Prise de sang</span>
+                    <span className="min-w-0 leading-snug">{t('settings.nextBloodTest')}</span>
                     <input
                       type="date"
                       value={nextLabDate}
@@ -403,20 +411,19 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                    Sexe (valeurs de référence des bilans)
+                    {t('settings.sex')}
                   </label>
                   <select
                     value={patientSex}
                     onChange={(e) => setPatientSex(e.target.value as PatientSex | '')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
                   >
-                    <option value="">Non renseigné (normes hommes par défaut)</option>
-                    <option value="F">Femme</option>
-                    <option value="M">Homme</option>
+                    <option value="">{t('settings.sexNone')}</option>
+                    <option value="F">{t('settings.female')}</option>
+                    <option value="M">{t('settings.male')}</option>
                   </select>
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    Certaines normes (hématies, transaminases, GGT) diffèrent selon le sexe. Les
-                    valeurs du laboratoire font toujours foi.
+                    {t('settings.sexHelp')}
                   </p>
                 </div>
               </div>
@@ -424,10 +431,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
               {/* Reminders */}
               <div className="space-y-2.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Rappels locaux
+                  {t('settings.reminders')}
                 </p>
                 <label className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                  <span>Rappel la veille (J-1)</span>
+                  <span>{t('settings.reminderDayBefore')}</span>
                   <input
                     type="checkbox"
                     checked={reminderDayBefore}
@@ -436,7 +443,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   />
                 </label>
                 <label className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                  <span>Rappel le jour J</span>
+                  <span>{t('settings.reminderSameDay')}</span>
                   <input
                     type="checkbox"
                     checked={reminderSameDay}
@@ -445,7 +452,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   />
                 </label>
                 <label className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                  <span>Heure du rappel</span>
+                  <span>{t('settings.reminderHour')}</span>
                   <input
                     type="time"
                     value={reminderHour}
@@ -454,47 +461,41 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   />
                 </label>
                 <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  Les notifications s'affichent quand l'application est ouverte. Pour un rappel
-                  garanti même appli fermée, utilisez « Ajouter le rappel à mon Agenda (.ics) » sur
-                  le calendrier.
+                  {t('settings.remindersHelp')}
                 </p>
 
                 {notifStatus === 'granted' ? (
                   <div className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-teal-700 dark:text-teal-300 bg-teal-500/10 text-xs font-semibold">
                     <Bell className="w-4 h-4" />
-                    Notifications système autorisées
+                    {t('settings.notif.granted')}
                   </div>
                 ) : notifStatus === 'denied' ? (
                   <div className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5 text-xs text-amber-800 dark:text-amber-200">
                     <p className="flex items-center gap-2 font-semibold">
                       <BellOff className="w-4 h-4 shrink-0" />
-                      Notifications bloquées par le navigateur
+                      {t('settings.notif.denied')}
                     </p>
                     <p className="leading-relaxed">
-                      L'application ne peut plus les redemander elle-même. Pour les réactiver :
+                      {t('settings.notif.deniedIntro')}
                     </p>
                     <ul className="list-disc pl-4 space-y-1 leading-relaxed">
                       <li>
-                        <strong>Dans le navigateur :</strong> touchez l'icône à gauche de l'adresse du
-                        site (cadenas ou réglages) → Notifications → Autoriser.
+                        <RichText text={t('settings.notif.deniedBrowser')} />
                       </li>
                       <li>
-                        <strong>Appli installée (Android) :</strong> Paramètres du téléphone →
-                        Applications → MICI Compagnon → Notifications.
+                        <RichText text={t('settings.notif.deniedAndroid')} />
                       </li>
                       <li>
-                        <strong>Appli installée (iPhone) :</strong> Réglages → Notifications → MICI
-                        Compagnon.
+                        <RichText text={t('settings.notif.deniedIphone')} />
                       </li>
                     </ul>
-                    <p className="leading-relaxed">Revenez ensuite ici : l'état se met à jour tout seul.</p>
+                    <p className="leading-relaxed">{t('settings.notif.deniedOutro')}</p>
                   </div>
                 ) : notifStatus === 'unsupported' ? (
                   <div className="w-full flex items-start gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs leading-relaxed">
                     <BellOff className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
-                      Ce navigateur ne gère pas les notifications. Sur iPhone, installez d'abord
-                      l'application sur l'écran d'accueil (Partager → « Sur l'écran d'accueil »).
+                      {t('settings.notif.unsupported')}
                     </span>
                   </div>
                 ) : (
@@ -504,7 +505,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10 text-xs font-semibold"
                   >
                     <Bell className="w-4 h-4" />
-                    Activer les notifications système
+                    {t('settings.notif.enable')}
                   </button>
                 )}
               </div>
@@ -514,13 +515,13 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 onClick={handleSaveSettings}
                 className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
               >
-                Enregistrer les préférences
+                {t('settings.save')}
               </button>
 
               {/* Backup & Restore */}
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Sauvegarde (changement de téléphone)
+                  {t('settings.backup.title')}
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
@@ -529,7 +530,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
                     <Download className="w-4 h-4" />
-                    Sauvegarder
+                    {t('settings.backup.export')}
                   </button>
                   <button
                     type="button"
@@ -537,7 +538,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
                     <Upload className="w-4 h-4" />
-                    Restaurer
+                    {t('settings.backup.import')}
                   </button>
                   <input
                     ref={fileInputRef}
@@ -548,23 +549,28 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   />
                 </div>
                 <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  Le fichier contient toutes vos données de santé en clair (journal, bilans et PDF,
-                  carte de priorité) : conservez-le en lieu sûr et ne le partagez pas.
+                  {t('settings.backup.help')}
                 </p>
 
                 {pendingBackup && (
                   <div className="p-3 rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/30 space-y-2">
                     <p className="text-xs font-semibold text-rose-900 dark:text-rose-100">
-                      Remplacer toutes vos données actuelles par cette sauvegarde
                       {pendingBackup.exportedAt
-                        ? ` du ${formatDateFr(toDateKey(new Date(pendingBackup.exportedAt)), { day: 'numeric', month: 'long', year: 'numeric' })}`
-                        : ''}{' '}
-                      ?
+                        ? t('settings.backup.confirmDated', {
+                            date: formatDate(toDateKey(new Date(pendingBackup.exportedAt)), {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            }),
+                          })
+                        : t('settings.backup.confirm')}
                     </p>
                     <p className="text-[11px] text-rose-800 dark:text-rose-200">
-                      {pendingBackup.injections.length} prise(s), {pendingBackup.dailyEntries.length}{' '}
-                      jour(s) de journal, {pendingBackup.labResults.length} bilan(s). Les données
-                      actuelles de ce téléphone seront effacées.
+                      {t('settings.backup.content', {
+                        injections: pendingBackup.injections.length,
+                        days: pendingBackup.dailyEntries.length,
+                        labs: pendingBackup.labResults.length,
+                      })}
                     </p>
                     <div className="flex gap-2">
                       <button
@@ -572,7 +578,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                         onClick={() => setPendingBackup(null)}
                         className="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
                       >
-                        Annuler
+                        {t('common.cancel')}
                       </button>
                       <button
                         type="button"
@@ -580,7 +586,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                         disabled={importing}
                         className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold"
                       >
-                        {importing ? 'Restauration...' : 'Remplacer mes données'}
+                        {importing ? t('settings.backup.replacing') : t('settings.backup.replace')}
                       </button>
                     </div>
                   </div>
@@ -603,7 +609,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 shadow-xs transition-colors"
                     >
                       <Smartphone className="w-4 h-4" />
-                      Installer l'application sur l'écran d'accueil
+                      {t('settings.install')}
                     </button>
                   )}
                   <InstallHelp />
@@ -618,7 +624,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 transition-colors"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  Forcer la mise à jour de l'application
+                  {t('settings.forceUpdate')}
                 </button>
               </div>
 
@@ -631,7 +637,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
-                    Réinitialiser l'application (repartir à zéro)
+                    {t('settings.reset')}
                   </button>
                 ) : (
                   <div className="flex gap-2">
@@ -640,14 +646,14 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       onClick={() => setConfirmReset(false)}
                       className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
                     >
-                      Annuler
+                      {t('common.cancel')}
                     </button>
                     <button
                       type="button"
                       onClick={handleResetAll}
                       className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
                     >
-                      Confirmer la remise à zéro
+                      {t('settings.resetConfirm')}
                     </button>
                   </div>
                 )}
@@ -657,13 +663,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <Lock className="w-3.5 h-3.5" />
-                  Confidentialité
+                  {t('settings.privacy.title')}
                 </p>
                 <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  Vos données de santé restent uniquement sur cet appareil : aucun compte, aucun
-                  serveur, rien n'est envoyé. Seule une mesure d'audience anonyme (GoatCounter, sans
-                  cookie ni donnée de santé) compte les visites et installations de l'application.
-                  Si vous nous écrivez via Messenger, seul votre message passe par Facebook.
+                  {t('settings.privacy.text')}
                 </p>
               </div>
 
@@ -674,17 +677,17 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   onClick={() => setShowChangelog((v) => !v)}
                   className="w-full flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
-                  <span>Nouveautés de l'application (v{APP_VERSION})</span>
+                  <span>{t('settings.changelog', { version: APP_VERSION })}</span>
                   <span className="text-teal-600 dark:text-teal-400">
-                    {showChangelog ? 'Masquer' : 'Voir'}
+                    {showChangelog ? t('settings.hide') : t('settings.show')}
                   </span>
                 </button>
                 {showChangelog && (
                   <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/60 space-y-3 text-[11px] text-slate-600 dark:text-slate-300">
-                    {CHANGELOG.map((rel) => (
+                    {CHANGELOG[language].map((rel) => (
                       <div key={rel.version} className="space-y-1">
                         <p className="font-bold text-slate-800 dark:text-slate-100">
-                          Version {rel.version}
+                          {t('settings.version', { version: rel.version })}
                         </p>
                         <ul className="list-disc pl-4 space-y-0.5">
                           {rel.items.map((item) => (
@@ -702,13 +705,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/60 p-4 space-y-2.5">
                   <div className="flex items-center gap-2 text-teal-900 dark:text-teal-200">
                     <MessageCircle className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                    <p className="text-xs font-bold">Votre avis compte</p>
+                    <p className="text-xs font-bold">{t('settings.feedback.title')}</p>
                   </div>
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    Une idée, une suggestion, un souci ou une question ? Écrivez-nous : l'application
-                    évolue grâce à vos retours. Indiquez la version de l'application (v{APP_VERSION})
-                    en cas de problème, et ne mettez pas d'informations médicales personnelles dans
-                    votre message.
+                    {t('settings.feedback.text', { version: APP_VERSION })}
                   </p>
                   <a
                     href={FEEDBACK_URL}
@@ -717,11 +717,11 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
                   >
                     <MessageCircle className="w-4 h-4" />
-                    Donner mon avis ou une idée
+                    {t('settings.feedback.button')}
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                   <p className="text-[10px] text-center text-slate-500 dark:text-slate-400">
-                    S'ouvre dans Messenger (un compte Facebook est nécessaire).
+                    {t('settings.feedback.note')}
                   </p>
                 </div>
               </div>
@@ -731,12 +731,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-slate-800/80 dark:to-slate-800 border border-amber-200/60 dark:border-slate-700 p-4 space-y-2.5">
                   <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
                     <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <p className="text-xs font-bold">Soutenir MICI Compagnon (Bêta gratuite)</p>
+                    <p className="text-xs font-bold">{t('settings.support.title')}</p>
                   </div>
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    Phase de test 100 % gratuite, sans pub et privée (données stockées sur votre
-                    appareil). Les personnes qui soutiennent le projet pendant cette période auront
-                    l'accès à vie offert à la future version complète.
+                    {t('settings.support.text')}
                   </p>
                   {DONATION_URL ? (
                     <a
@@ -746,23 +744,19 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
                     >
                       <Coffee className="w-4 h-4" />
-                      Soutenir le projet sur Ko-fi
+                      {t('settings.support.button')}
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   ) : (
                     <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
-                      Lien de don à configurer dans{' '}
-                      <code className="px-1 py-0.5 rounded bg-white/70 dark:bg-slate-900">
-                        src/config/support.ts
-                      </code>
-                      .
+                      {t('settings.support.missing')}
                     </p>
                   )}
                 </div>
               </div>
 
               <p className="pt-2 text-center text-[10px] text-slate-400 dark:text-slate-500">
-                MICI Compagnon v{APP_VERSION} · {COPYRIGHT}
+                {t('app.name')} v{APP_VERSION} · {COPYRIGHT}
               </p>
             </>
           )}

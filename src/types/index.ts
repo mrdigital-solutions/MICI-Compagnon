@@ -1,3 +1,5 @@
+import type { TranslationKey } from '../i18n'
+
 export type InjectionSite =
   | 'cuisse_gauche'
   | 'cuisse_droite'
@@ -6,25 +8,19 @@ export type InjectionSite =
 
 export const INJECTION_SITES: {
   id: InjectionSite
-  label: string
-  shortLabel: string
   zone: 'Cuisse' | 'Ventre'
   side: 'Gauche' | 'Droite'
 }[] = [
-  { id: 'cuisse_gauche', label: 'Cuisse gauche', shortLabel: 'Cuisse G', zone: 'Cuisse', side: 'Gauche' },
-  { id: 'cuisse_droite', label: 'Cuisse droite', shortLabel: 'Cuisse D', zone: 'Cuisse', side: 'Droite' },
-  { id: 'ventre_gauche', label: 'Ventre gauche', shortLabel: 'Ventre G', zone: 'Ventre', side: 'Gauche' },
-  { id: 'ventre_droite', label: 'Ventre droite', shortLabel: 'Ventre D', zone: 'Ventre', side: 'Droite' },
+  { id: 'cuisse_gauche', zone: 'Cuisse', side: 'Gauche' },
+  { id: 'cuisse_droite', zone: 'Cuisse', side: 'Droite' },
+  { id: 'ventre_gauche', zone: 'Ventre', side: 'Gauche' },
+  { id: 'ventre_droite', zone: 'Ventre', side: 'Droite' },
 ]
 
 /** Zones d'injection que la personne souhaite utiliser pour la rotation */
 export type InjectionZonePreference = 'all' | 'cuisse' | 'ventre'
 
-export const INJECTION_ZONE_OPTIONS: { id: InjectionZonePreference; label: string }[] = [
-  { id: 'all', label: 'Toutes les zones (Ventre & Cuisses)' },
-  { id: 'cuisse', label: 'Cuisses uniquement (Cuisse gauche / Cuisse droite)' },
-  { id: 'ventre', label: 'Ventre uniquement (Ventre gauche / Ventre droit)' },
-]
+export const INJECTION_ZONE_OPTIONS: InjectionZonePreference[] = ['all', 'cuisse', 'ventre']
 
 export type InjectionStatus = 'planned' | 'done' | 'shifted'
 
@@ -82,14 +78,14 @@ export type CrohnSign =
   | 'uveite'
   | 'pyoderma'
 
-export const CROHN_SIGNS: { id: CrohnSign; label: string; hint?: string }[] = [
-  { id: 'aphtes', label: 'Aphtes dans la bouche' },
-  { id: 'fissure_anale', label: 'Fissure anale' },
-  { id: 'fistule', label: 'Nouvelle fistule' },
-  { id: 'abces', label: 'Abcès' },
-  { id: 'erytheme_noueux', label: 'Érythème noueux', hint: 'Bosses rouges douloureuses sur les jambes' },
-  { id: 'uveite', label: 'Œil rouge / douloureux', hint: 'Possible uvéite : à montrer rapidement à un médecin' },
-  { id: 'pyoderma', label: 'Plaie de peau qui s’étend', hint: 'Pyoderma gangrenosum' },
+export const CROHN_SIGNS: { id: CrohnSign; hint?: TranslationKey }[] = [
+  { id: 'aphtes' },
+  { id: 'fissure_anale' },
+  { id: 'fistule' },
+  { id: 'abces' },
+  { id: 'erytheme_noueux', hint: 'journal.signHint.erytheme_noueux' },
+  { id: 'uveite', hint: 'journal.signHint.uveite' },
+  { id: 'pyoderma', hint: 'journal.signHint.pyoderma' },
 ]
 
 /** Question à poser au médecin (bloc-notes) */
@@ -117,6 +113,8 @@ export interface VaccinationRecord {
   notes?: string
 }
 
+// Valeurs enregistrées telles quelles dans le journal : ne pas les renommer.
+// Leur affichage est traduit par i18n/dataLabels.ts.
 export const QUICK_TAGS = [
   'Écart alimentaire',
   'Stress',

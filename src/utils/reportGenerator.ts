@@ -1,10 +1,26 @@
 import { COPYRIGHT } from '../config/support'
 import { getSiteLabel } from '../db/database'
+import { formatNumber, t, tn } from '../i18n'
+import {
+  displayFood,
+  displayShiftReason,
+  displayTag,
+  displayTreatment,
+  displayVaccine,
+  storedFood,
+  storedTag,
+} from '../i18n/dataLabels'
 import type { AppSettings, DailyEntry, InjectionRecord, LabResult } from '../types'
 import { computeHbi, getHbiLevel } from './hbi'
 import { VACCINE_PRESETS, getVaccineStatus } from './vaccines'
-import { diffDays, formatDateFr, formatShortDateFr } from './dateUtils'
-import { LAB_MARKERS, getMarkerRange, isMarkerOutOfRange, type LabMarkerMeta } from './labParser'
+import { diffDays, formatDate, formatShortDate } from './dateUtils'
+import {
+  LAB_MARKERS,
+  formatRefText,
+  getMarkerRange,
+  isMarkerOutOfRange,
+  type LabMarkerMeta,
+} from './labParser'
 import { isOralTreatment } from './treatment'
 
 export interface PeakDayInfo {
@@ -81,6 +97,7 @@ export interface MedicalReportSummary {
   bloodStoolDays: number
   endOfDoseCurve: EndOfDoseBucket[]
   peakDays: PeakDayInfo[]
+  /** Libellés tels qu'enregistrés (à afficher avec displayFood / displayTag) */
   topSuspectedFoods: { food: string; count: number }[]
   topTags: { tag: string; count: number }[]
   labComparisons: LabComparisonItem[]
@@ -134,7 +151,11 @@ function round1(n: number): number {
 }
 
 function dayLabel(n: number): string {
-  return n === 0 ? 'Jour J' : `J-${n}`
+  return n === 0 ? t('report.bucket.day0') : t('report.bucket.day', { n })
+}
+
+function rangeLabel(from: number, to: number): string {
+  return t('report.bucket.range', { from: dayLabel(from), to: dayLabel(to) })
 }
 
 /**
@@ -150,12 +171,21 @@ export function buildEndOfDoseBuckets(
   const e2 = Math.round(cycleDays * 0.5)
   const e3 = Math.round(cycleDays * 0.75)
   return [
-    { label: `${dayLabel(e3)} et avant`, min: e3, max: Number.POSITIVE_INFINITY },
-    { label: `${dayLabel(e3 - 1)} à ${dayLabel(e2)}`, min: e2, max: e3 - 1 },
-    { label: `${dayLabel(e2 - 1)} à ${dayLabel(e1)}`, min: e1, max: e2 - 1 },
-    { label: `${dayLabel(e1 - 1)} à Jour J`, min: 0, max: e1 - 1 },
+    {
+      label: t('report.bucket.before', { from: dayLabel(e3) }),
+      min: e3,
+      max: Number.POSITIVE_INFINITY,
+    },
+    { label: rangeLabel(e3 - 1, e2), min: e2, max: e3 - 1 },
+    { label: rangeLabel(e2 - 1, e1), min: e1, max: e2 - 1 },
+    { label: rangeLabel(e1 - 1, 0), min: 0, max: e1 - 1 },
   ]
 }
+
+// Reconnaît aussi les tags personnels saisis en anglais (« Cold », « End of dose »…)
+const VIRUS_TAG = /virus|rhume|\bcold\b/i
+const ANTIBIOTIC_TAG = /antibio/i
+const END_OF_DOSE_TAG = /fin de dose|end of dose/i
 
 export function buildMedicalReport(params: {
   startDate: string
@@ -200,10 +230,10 @@ export function buildMedicalReport(params: {
   const migraineDays = periodEntries.filter((e) => (e.migraine ?? 0) > 0).length
   const feverDays = periodEntries.filter((e) => e.feverOrInfection).length
   const virusDays = periodEntries.filter((e) =>
-    e.tags.some((t) => t.toLowerCase().includes('virus') || t.toLowerCase().includes('rhume')),
+    e.tags.some((tag) => VIRUS_TAG.test(tag)),
   ).length
   const antibioticDays = periodEntries.filter((e) =>
-    e.tags.some((t) => t.toLowerCase().includes('antibio')),
+    e.tags.some((tag) => ANTIBIOTIC_TAG.test(tag)),
   ).length
 
   const avgDigestive =
@@ -270,15 +300,21 @@ export function buildMedicalReport(params: {
   for (const e of periodEntries) {
     const mig = e.migraine ?? 0
     const maxScore = Math.max(e.digestivePain, e.jointPain, e.fatigue, mig)
-    const hasEndOfDoseTag = e.tags.some((t) => t.toLowerCase().includes('fin de dose'))
+    const hasEndOfDoseTag = e.tags.some((tag) => END_OF_DOSE_TAG.test(tag))
     if (maxScore >= 3 || e.feverOrInfection || hasEndOfDoseTag) {
       const details: string[] = []
-      if (e.digestivePain >= 3) details.push(`Digestif ${e.digestivePain}/5`)
-      if (e.jointPain >= 3) details.push(`Articulaire ${e.jointPain}/5`)
-      if (e.fatigue >= 3) details.push(`Fatigue ${e.fatigue}/5`)
-      if (mig >= 3) details.push(`Migraine ${mig}/5`)
-      if (e.feverOrInfection) details.push('Fièvre/Infection')
-      if (hasEndOfDoseTag) details.push('Tag Fin de dose')
+      if (e.digestivePain >= 3) {
+        details.push(t('report.peak.digestive', { score: e.digestivePain }))
+      }
+      if (e.jointPain >= 3) {
+        details.push(t('report.peak.joint', { score: e.jointPain }))
+      }
+      if (e.fatigue >= 3) {
+        details.push(t('report.peak.fatigue', { score: e.fatigue }))
+      }
+      if (mig >= 3) details.push(t('report.peak.migraine', { score: mig }))
+      if (e.feverOrInfection) details.push(t('report.peak.fever'))
+      if (hasEndOfDoseTag) details.push(t('report.peak.endOfDose'))
 
       const isEndOfCycle =
         hasEndOfDoseTag ||
@@ -300,11 +336,12 @@ export function buildMedicalReport(params: {
   const tagMap = new Map<string, number>()
   const foodMap = new Map<string, number>()
   for (const e of periodEntries) {
-    for (const t of e.tags) {
-      tagMap.set(t, (tagMap.get(t) ?? 0) + 1)
+    // Ensemble : un même libellé saisi en deux langues ne compte qu'une fois par jour
+    for (const tag of new Set(e.tags.map(storedTag))) {
+      tagMap.set(tag, (tagMap.get(tag) ?? 0) + 1)
     }
-    for (const f of e.suspectedFoods ?? []) {
-      foodMap.set(f, (foodMap.get(f) ?? 0) + 1)
+    for (const food of new Set((e.suspectedFoods ?? []).map(storedFood))) {
+      foodMap.set(food, (foodMap.get(food) ?? 0) + 1)
     }
   }
   const topTags = Array.from(tagMap.entries())
@@ -337,7 +374,7 @@ export function buildMedicalReport(params: {
       previousValue: previous?.[meta.key],
       previousDate: previous?.date,
       outOfRange: isMarkerOutOfRange(meta, latestValue, settings.patientSex),
-      refText: getMarkerRange(meta, settings.patientSex).refText,
+      refText: formatRefText(getMarkerRange(meta, settings.patientSex).refText),
     })
   }
 
@@ -345,7 +382,7 @@ export function buildMedicalReport(params: {
   const vaccines: VaccineReportLine[] = VACCINE_PRESETS.map((preset) => {
     const status = getVaccineStatus(preset, vaccineRecords, endDate)
     return {
-      name: preset.name,
+      name: displayVaccine(preset.name),
       lastDate: status.lastDate,
       status: status.text,
       toDo: status.tone === 'todo',
@@ -359,13 +396,13 @@ export function buildMedicalReport(params: {
     if (!prev || r.date > prev) otherVaccines.set(r.vaccine, r.date)
   }
   for (const [name, lastDate] of otherVaccines) {
-    vaccines.push({ name, lastDate, status: 'Fait', toDo: false })
+    vaccines.push({ name, lastDate, status: t('vaccine.status.done'), toDo: false })
   }
 
   return {
     startDate,
     endDate,
-    treatmentName: settings.treatmentName,
+    treatmentName: displayTreatment(settings.treatmentName),
     isOral: isOralTreatment(settings.treatmentName),
     cycleDays: settings.cycleDays,
     doneInjections,
@@ -407,132 +444,185 @@ export function buildMedicalReport(params: {
 
 export function formatReportAsText(report: MedicalReportSummary): string {
   const lines: string[] = []
-  lines.push(`BILAN DE SUIVI — MICI (${report.treatmentName})`)
+  const kind = report.isOral ? 'oral' : 'injection'
+  const longDate = (key: string) =>
+    formatDate(key, { day: 'numeric', month: 'long', year: 'numeric' })
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`
+
+  lines.push(t('reportText.title', { treatment: report.treatmentName }))
   lines.push(
-    `Période : du ${formatDateFr(report.startDate, { day: 'numeric', month: 'long', year: 'numeric' })} au ${formatDateFr(report.endDate, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+    t('reportText.period', { start: longDate(report.startDate), end: longDate(report.endDate) }),
   )
   lines.push('')
 
   if (report.openQuestions.length > 0) {
-    lines.push('QUESTIONS À ABORDER')
+    lines.push(t('reportText.questions'))
     for (const q of report.openQuestions) lines.push(`- ${q}`)
     lines.push('')
   }
 
-  lines.push(`1. TRAITEMENT (${report.treatmentName})`)
+  lines.push(t('reportText.treatment', { treatment: report.treatmentName }))
   lines.push(
-    `- ${report.isOral ? 'Prises' : 'Injections'} réalisées : ${report.doneInjections.length} (cycle ${report.cycleDays} j)`,
+    tn(`reportText.done.${kind}`, report.cycleDays, { done: report.doneInjections.length }),
   )
   for (const inj of report.doneInjections) {
-    const d = formatShortDateFr(inj.actualDate ?? inj.scheduledDate)
+    const d = formatShortDate(inj.actualDate ?? inj.scheduledDate)
     const details = [
       inj.site ? getSiteLabel(inj.site) : undefined,
-      inj.doseMg > 0 ? `${inj.doseMg} mg` : undefined,
+      inj.doseMg > 0 ? `${formatNumber(inj.doseMg)} mg` : undefined,
     ].filter(Boolean)
     lines.push(`  • ${d}${details.length ? ` — ${details.join(', ')}` : ''}`)
   }
   if (report.shiftedInjections.length > 0) {
-    lines.push(`- Décalages enregistrés : ${report.shiftedInjections.length}`)
+    lines.push(t('reportText.shifts', { count: report.shiftedInjections.length }))
     for (const inj of report.shiftedInjections) {
-      const sign = inj.shiftDays && inj.shiftDays > 0 ? `+${inj.shiftDays}` : inj.shiftDays
-      lines.push(
-        `  • Prévue le ${formatShortDateFr(inj.scheduledDate)}, décalée de ${sign} j (${inj.shiftReason || 'Non précisé'})`,
-      )
+      const shift = tn('reportText.shift', Math.abs(inj.shiftDays ?? 0), {
+        date: formatShortDate(inj.scheduledDate),
+        days: signed(inj.shiftDays ?? 0),
+        reason: inj.shiftReason
+          ? displayShiftReason(inj.shiftReason)
+          : t('reportText.noReason'),
+      })
+      lines.push(`  • ${shift}`)
     }
   } else {
-    lines.push('- Aucun décalage sur la période.')
+    lines.push(t('reportText.noShift'))
   }
   lines.push('')
 
-  lines.push(`2. SYMPTÔMES & JOURNAL QUOTIDIEN (${report.totalLoggedDays} jours saisis)`)
-  lines.push(`- Jours avec douleurs digestives : ${report.digestiveDays} (moyenne ${report.avgDigestive}/5)`)
-  lines.push(`- Jours avec douleurs articulaires : ${report.jointDays} (moyenne ${report.avgJoint}/5)`)
-  lines.push(`- Jours avec fatigue : ${report.fatigueDays} (moyenne ${report.avgFatigue}/5)`)
-  lines.push(`- Jours avec migraines : ${report.migraineDays} (moyenne ${report.avgMigraine}/5)`)
+  lines.push(tn('reportText.symptoms', report.totalLoggedDays))
+  lines.push(
+    t('reportText.digestive', { days: report.digestiveDays, avg: formatNumber(report.avgDigestive) }),
+    t('reportText.joint', { days: report.jointDays, avg: formatNumber(report.avgJoint) }),
+    t('reportText.fatigue', { days: report.fatigueDays, avg: formatNumber(report.avgFatigue) }),
+    t('reportText.migraine', { days: report.migraineDays, avg: formatNumber(report.avgMigraine) }),
+  )
   if (report.virusDays > 0 || report.antibioticDays > 0) {
     lines.push(
-      `- Infections / Traitements annexes : ${report.virusDays} j Virus/Rhume, ${report.antibioticDays} j Antibiotiques`,
+      t('reportText.infections', { virus: report.virusDays, antibiotics: report.antibioticDays }),
     )
   }
   if (report.totalLoggedDays > 0) {
     lines.push(
-      `- Transit : moyenne ${report.avgStoolCount} selles/j (${report.liquidStoolDays} j liquides, ${report.nocturnalStoolDays} j nocturnes, ${report.bloodStoolDays} j avec sang)`,
+      t('reportText.stools', {
+        avg: formatNumber(report.avgStoolCount),
+        liquid: report.liquidStoolDays,
+        nocturnal: report.nocturnalStoolDays,
+        blood: report.bloodStoolDays,
+      }),
     )
   }
   if (report.feverDays > 0) {
-    lines.push(`- Épisodes de fièvre / infection : ${report.feverDays} jour(s)`)
+    lines.push(t('reportText.fever', { days: report.feverDays }))
   }
   if (report.peakDays.length > 0) {
-    lines.push(`- Pics de symptômes repérés (${report.peakDays.length}) :`)
+    lines.push(t('reportText.peaks', { count: report.peakDays.length }))
     for (const p of report.peakDays) {
-      const cycleNote = p.isEndOfCycle
-        ? ` [Fin de cycle avant ${report.isOral ? 'la prise' : "l'injection"}]`
-        : ''
-      lines.push(`  • ${formatShortDateFr(p.date)} : ${p.details.join(', ')}${cycleNote}`)
+      const peak = t('reportText.note', {
+        date: formatShortDate(p.date),
+        text: p.details.join(', '),
+      }).replace(/^- /, '')
+      lines.push(`  • ${peak}${p.isEndOfCycle ? ` ${t(`reportText.endOfCycle.${kind}`)}` : ''}`)
     }
   }
   if (report.topSuspectedFoods.length > 0) {
     lines.push(
-      `- Aliments suspectés lors de douleurs : ${report.topSuspectedFoods.map((f) => `${f.food} (${f.count}x)`).join(', ')}`,
+      t('reportText.foods', {
+        list: report.topSuspectedFoods.map((f) => `${displayFood(f.food)} (${f.count}x)`).join(', '),
+      }),
     )
   }
   if (report.topTags.length > 0) {
     lines.push(
-      `- Facteurs fréquents : ${report.topTags.map((t) => `${t.tag} (${t.count}x)`).join(', ')}`,
+      t('reportText.tags', {
+        list: report.topTags.map((x) => `${displayTag(x.tag)} (${x.count}x)`).join(', '),
+      }),
     )
   }
   if (report.hbi) {
     lines.push(
-      `- Score de Harvey-Bradshaw estimé (journal) : moyenne ${report.hbi.average} (${getHbiLevel(report.hbi.average).label.toLowerCase()}), maximum ${report.hbi.max} ; ${report.hbi.remissionDays} j en rémission (< 5), ${report.hbi.activeDays} j avec activité`,
+      t('reportText.hbi', {
+        avg: formatNumber(report.hbi.average),
+        level: getHbiLevel(report.hbi.average).label.toLowerCase(),
+        max: report.hbi.max,
+        remission: report.hbi.remissionDays,
+        active: report.hbi.activeDays,
+      }),
     )
   }
   if (report.weight) {
     const w = report.weight
     if (w.points.length >= 2) {
-      const sign = w.changeKg > 0 ? '+' : ''
-      lines.push(
-        `- Poids : ${w.firstKg} kg (${formatShortDateFr(w.points[0].date)}) -> ${w.lastKg} kg (${formatShortDateFr(w.points[w.points.length - 1].date)}), soit ${sign}${w.changeKg} kg (${sign}${w.changePercent} %)${w.significantLoss ? ' [Perte de poids >= 5 %]' : ''}`,
-      )
+      const change = t('reportText.weightChange', {
+        first: formatNumber(w.firstKg),
+        firstDate: formatShortDate(w.points[0].date),
+        last: formatNumber(w.lastKg),
+        lastDate: formatShortDate(w.points[w.points.length - 1].date),
+        change: signed(w.changeKg),
+        percent: signed(w.changePercent),
+      })
+      lines.push(w.significantLoss ? `${change} ${t('reportText.weightLoss')}` : change)
     } else {
-      lines.push(`- Poids : ${w.lastKg} kg (${formatShortDateFr(w.points[0].date)})`)
+      lines.push(
+        t('reportText.weight', {
+          last: formatNumber(w.lastKg),
+          date: formatShortDate(w.points[0].date),
+        }),
+      )
     }
   }
   lines.push('')
 
-  lines.push('3. BILANS BIOLOGIQUES RÉCENTS')
+  lines.push(t('reportText.labs'))
   if (report.labComparisons.length === 0) {
-    lines.push('- Aucun bilan biologique enregistré.')
+    lines.push(t('reportText.noLabs'))
   } else {
     for (const item of report.labComparisons) {
-      const prevStr =
-        item.previousValue !== undefined
-          ? ` (précédent : ${item.previousValue} le ${formatShortDateFr(item.previousDate!)})`
-          : ''
-      const flag = item.outOfRange ? ' [Hors norme]' : ''
-      lines.push(
-        `- ${item.meta.shortLabel} (${formatShortDateFr(item.latestDate)}) : ${item.latestValue} ${item.meta.unit} (réf. ${item.refText})${flag}${prevStr}`,
-      )
+      const parts = [
+        t('reportText.lab', {
+          marker: t(`lab.${item.meta.key}.short`),
+          date: formatShortDate(item.latestDate),
+          value: formatNumber(item.latestValue),
+          unit: item.meta.unit,
+          range: item.refText,
+        }),
+      ]
+      if (item.outOfRange) parts.push(t('reportText.outOfRange'))
+      if (item.previousValue !== undefined) {
+        parts.push(
+          t('reportText.labPrevious', {
+            value: formatNumber(item.previousValue),
+            date: formatShortDate(item.previousDate!),
+          }),
+        )
+      }
+      lines.push(parts.join(' '))
     }
-    lines.push(
-      '  Valeurs de référence indicatives : seules celles du laboratoire font foi.',
-    )
+    lines.push(`  ${t('reportText.labDisclaimer')}`)
   }
 
   // La section n'apparaît que si le carnet de vaccination est utilisé
   if (report.vaccines.some((v) => v.lastDate)) {
     lines.push('')
-    lines.push('4. VACCINATIONS')
+    lines.push(t('reportText.vaccines'))
     for (const v of report.vaccines) {
-      const last = v.lastDate ? `dernier le ${formatShortDateFr(v.lastDate)}` : 'aucune date enregistrée'
-      lines.push(`- ${v.name} : ${last} — ${v.status}`)
+      const last = v.lastDate
+        ? t('reportText.vaccineLast', { date: formatShortDate(v.lastDate) })
+        : t('reportText.vaccineNone')
+      lines.push(t('reportText.vaccine', { vaccine: v.name, last, status: v.status }))
     }
   }
 
   if (report.journalNotes.length > 0) {
     lines.push('')
-    lines.push('NOTES DU JOURNAL')
+    lines.push(t('reportText.notes'))
     for (const n of report.journalNotes) {
-      lines.push(`- ${formatShortDateFr(n.date)} : ${n.text.replace(/\s*\n\s*/g, ' / ')}`)
+      lines.push(
+        t('reportText.note', {
+          date: formatShortDate(n.date),
+          text: n.text.replace(/\s*\n\s*/g, ' / '),
+        }),
+      )
     }
   }
 
@@ -563,7 +653,7 @@ export async function exportReportToPdf(report: MedicalReportSummary): Promise<v
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
   doc.setTextColor(15, 118, 110)
-  doc.text('Rapport de suivi — MICI (Crohn / RCH)', 15, 18)
+  doc.text(toPdfSafeText(t('reportText.pdfTitle')), 15, 18)
 
   doc.setDrawColor(203, 213, 225)
   doc.line(15, 22, 195, 22)
@@ -588,8 +678,8 @@ export async function exportReportToPdf(report: MedicalReportSummary): Promise<v
   doc.setTextColor(148, 163, 184)
   for (let page = 1; page <= pageCount; page++) {
     doc.setPage(page)
-    doc.text(COPYRIGHT, 105, 291, { align: 'center' })
+    doc.text(`${t('app.name')} · ${COPYRIGHT}`, 105, 291, { align: 'center' })
   }
 
-  doc.save(`bilan-mici-${report.startDate}_au_${report.endDate}.pdf`)
+  doc.save(t('reportText.pdfFileName', { start: report.startDate, end: report.endDate }))
 }

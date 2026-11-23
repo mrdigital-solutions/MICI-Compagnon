@@ -1,6 +1,8 @@
 import type { AppSettings, InjectionRecord } from '../types'
 import { diffDays, getTodayKey } from './dateUtils'
 import { getSiteLabel } from '../db/database'
+import { t } from '../i18n'
+import { displayTreatment } from '../i18n/dataLabels'
 import { isOralTreatment } from './treatment'
 
 const NOTIF_STORAGE_KEY = 'crohn_suivi_last_notif_date'
@@ -42,6 +44,20 @@ function writeMarker(marker: string): void {
   }
 }
 
+/** Texte du rappel, dans la langue de l'application. */
+export function buildReminderText(
+  injection: InjectionRecord,
+  treatmentName: string,
+  daysUntil: number,
+): { title: string; body: string } {
+  const kind = isOralTreatment(treatmentName) ? 'oral' : 'injection'
+  const day = daysUntil === 0 ? 'today' : 'tomorrow'
+  return {
+    title: t(`notif.${day}Title.${kind}`, { treatment: displayTreatment(treatmentName) }),
+    body: t(`notif.${day}Body.${kind}`, { site: getSiteLabel(injection.site) }),
+  }
+}
+
 /**
  * Affiche le rappel J-1 / Jour J si l'heure de rappel choisie est passée.
  * Limite : sans serveur de notifications push, le rappel ne s'affiche
@@ -70,21 +86,7 @@ export async function triggerLocalReminderIfNeeded(
   const marker = `${today}:${daysUntil}`
   if (readMarker() === marker) return
 
-  const oral = isOralTreatment(settings.treatmentName)
-  const intake = oral ? 'Prise' : 'Injection'
-  const siteLabel = getSiteLabel(nextInjection.site)
-  const title =
-    daysUntil === 0
-      ? `Jour J : ${intake} ${settings.treatmentName}`
-      : `Rappel J-1 : ${intake} ${settings.treatmentName} demain`
-
-  const body = oral
-    ? daysUntil === 0
-      ? `Votre prise est prévue aujourd'hui.`
-      : `Votre prise est prévue demain.`
-    : daysUntil === 0
-      ? `Votre injection est prévue aujourd'hui (${siteLabel}).`
-      : `Pensez à sortir votre stylo demain. Zone recommandée : ${siteLabel}.`
+  const { title, body } = buildReminderText(nextInjection, settings.treatmentName, daysUntil)
 
   try {
     if ('serviceWorker' in navigator) {

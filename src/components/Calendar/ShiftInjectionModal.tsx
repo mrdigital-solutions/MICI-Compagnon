@@ -2,9 +2,11 @@ import { CalendarClock, X } from 'lucide-react'
 import { useState } from 'react'
 import { shiftInjectionAndRecalculate } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
+import { displayShiftReason, storedShiftReason } from '../../i18n/dataLabels'
 import { SaveError } from '../Common/SaveError'
 import type { InjectionRecord } from '../../types'
-import { addDays, diffDays, formatDateFr, getTodayKey } from '../../utils/dateUtils'
+import { addDays, diffDays, formatDate, getTodayKey } from '../../utils/dateUtils'
 
 interface ShiftInjectionModalProps {
   injection: InjectionRecord
@@ -12,6 +14,7 @@ interface ShiftInjectionModalProps {
   onClose: () => void
 }
 
+// Motifs enregistrés en français dans l'historique ; traduits à l'affichage
 const DELAY_REASONS = [
   'Fièvre / Infection',
   'Traitement antibiotique',
@@ -30,6 +33,7 @@ export function ShiftInjectionModal({
   cycleDays,
   onClose,
 }: ShiftInjectionModalProps) {
+  const { t, tn } = useI18n()
   const today = getTodayKey()
   // Nombre de jours dont on peut avancer au maximum (pas avant aujourd'hui)
   const maxAdvance = Math.max(0, diffDays(today, injection.scheduledDate))
@@ -43,7 +47,7 @@ export function ShiftInjectionModal({
 
   const [direction, setDirection] = useState<'later' | 'earlier'>('later')
   const [days, setDays] = useState<number>(defaultDelay)
-  const [reason, setReason] = useState<string>('Fièvre / Infection')
+  const [reason, setReason] = useState<string>(() => displayShiftReason(DELAY_REASONS[0]))
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -62,10 +66,10 @@ export function ShiftInjectionModal({
     setDirection(next)
     if (next === 'earlier') {
       setDays(Math.min(2, maxAdvance))
-      setReason(ADVANCE_REASONS[0])
+      setReason(displayShiftReason(ADVANCE_REASONS[0]))
     } else {
       setDays(defaultDelay)
-      setReason(DELAY_REASONS[0])
+      setReason(displayShiftReason(DELAY_REASONS[0]))
     }
   }
 
@@ -79,7 +83,7 @@ export function ShiftInjectionModal({
         shiftInjectionAndRecalculate({
           injectionId: injection.id!,
           shiftDays,
-          reason,
+          reason: storedShiftReason(reason),
         }),
       )
       onClose()
@@ -100,16 +104,19 @@ export function ShiftInjectionModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Décaler l'injection
+                {t('shift.title')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Prévue initialement le {formatDateFr(injection.scheduledDate, { day: 'numeric', month: 'long' })}
+                {t('shift.planned', {
+                  date: formatDate(injection.scheduledDate, { day: 'numeric', month: 'long' }),
+                })}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
@@ -128,7 +135,7 @@ export function ShiftInjectionModal({
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              Avancer
+              {t('shift.earlier')}
             </button>
             <button
               type="button"
@@ -139,19 +146,18 @@ export function ShiftInjectionModal({
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              Reporter
+              {t('shift.later')}
             </button>
           </div>
           {!canAdvance && (
             <p className="-mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-              L'injection est prévue aujourd'hui ou est déjà passée : elle ne peut plus être avancée.
-              Si vous l'avez faite, appuyez simplement sur « Valider ».
+              {t('shift.cannotAdvance')}
             </p>
           )}
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              {isEarlier ? 'Avancer de combien de jours ?' : 'Reporter de combien de jours ?'}
+              {isEarlier ? t('shift.howManyEarlier') : t('shift.howManyLater')}
             </label>
             <div className="flex items-center gap-2">
               {presets.map((d) => (
@@ -165,13 +171,14 @@ export function ShiftInjectionModal({
                       : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  {isEarlier ? '−' : '+'}
-                  {d}j
+                  {t('shift.dayPreset', { sign: isEarlier ? '−' : '+', count: d })}
                 </button>
               ))}
             </div>
             <div className="mt-2.5 flex items-center gap-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Autre durée :</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {t('shift.otherDuration')}
+              </span>
               <input
                 type="number"
                 min={isEarlier ? 1 : minDelay}
@@ -180,40 +187,41 @@ export function ShiftInjectionModal({
                 onChange={(e) => setDays(Math.abs(Number(e.target.value)))}
                 className="w-24 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
               />
-              <span className="text-xs text-slate-500 dark:text-slate-400">jours</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {tn('shift.days', days)}
+              </span>
             </div>
             {tooEarly && (
               <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">
                 {isEarlier
-                  ? `Impossible d'avancer avant aujourd'hui (maximum ${maxAdvance} j).`
-                  : `Impossible de reporter à une date déjà passée (minimum ${minDelay} j).`}
+                  ? tn('shift.tooEarly', maxAdvance)
+                  : tn('shift.inPast', minDelay)}
               </p>
             )}
             {!isEarlier && overdueDays > 0 && !tooEarly && (
               <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                L'injection a {overdueDays} jour{overdueDays > 1 ? 's' : ''} de retard : +{minDelay}j
-                correspond à aujourd'hui.
+                {tn('shift.overdue', overdueDays, { min: minDelay })}
               </p>
             )}
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              Motif
+              {t('shift.reason')}
             </label>
             <div className="flex flex-wrap gap-1.5 mb-2.5">
               {reasonPresets.map((preset) => (
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setReason(preset)}
+                  onClick={() => setReason(displayShiftReason(preset))}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                    reason === preset
+                    storedShiftReason(reason) === preset
                       ? 'bg-teal-600 text-white border-teal-600'
                       : 'bg-slate-100 dark:bg-slate-800 border-transparent text-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  {preset}
+                  {displayShiftReason(preset)}
                 </button>
               ))}
             </div>
@@ -221,21 +229,22 @@ export function ShiftInjectionModal({
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Préciser le motif..."
+              placeholder={t('shift.reasonPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
             />
           </div>
 
           <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs space-y-1">
             <p className="font-semibold text-amber-800 dark:text-amber-300">
-              Recalcul automatique du calendrier
+              {t('shift.recalc')}
             </p>
             <p className="text-slate-700 dark:text-slate-300">
-              Nouvelle date : <strong className="capitalize">{formatDateFr(newDate)}</strong>
+              {t('shift.newDate')}{' '}
+              <strong className="capitalize">{formatDate(newDate)}</strong>
             </p>
             <p className="text-slate-600 dark:text-slate-400">
-              Injection suivante (+{cycleDays} j) :{' '}
-              <span className="capitalize">{formatDateFr(nextCycleDate)}</span>
+              {tn('shift.following', cycleDays)}{' '}
+              <span className="capitalize">{formatDate(nextCycleDate)}</span>
             </p>
           </div>
 
@@ -247,14 +256,18 @@ export function ShiftInjectionModal({
               onClick={onClose}
               className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
             >
-              Annuler
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={saving || invalid}
               className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
             >
-              {saving ? 'Enregistrement...' : isEarlier ? 'Confirmer l’avance' : 'Confirmer le report'}
+              {saving
+                ? t('common.saving')
+                : isEarlier
+                  ? t('shift.confirmEarlier')
+                  : t('shift.confirmLater')}
             </button>
           </div>
         </form>

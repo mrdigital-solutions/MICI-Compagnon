@@ -13,8 +13,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { db } from '../../db/database'
 import { quickWrite } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
 import type { DoctorQuestion, MemoNote } from '../../types'
-import { formatDateFr, formatShortDateFr, getTodayKey, toDateKey } from '../../utils/dateUtils'
+import { formatDate, formatShortDate, getTodayKey, toDateKey } from '../../utils/dateUtils'
 import { newId } from '../../utils/id'
 
 interface NotesPanelProps {
@@ -36,6 +37,7 @@ function matches(text: string, query: string): boolean {
 }
 
 export function NotesPanel({ onOpenDay }: NotesPanelProps) {
+  const { t } = useI18n()
   const settings = useLiveQuery(() => db.settings.get('default'), [])
   const journalNotes = useLiveQuery(
     () =>
@@ -137,7 +139,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
         <button
           type="button"
           onClick={() => startEdit(id, text)}
-          aria-label="Modifier"
+          aria-label={t('notes.edit')}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <Pencil className="w-3.5 h-3.5" />
@@ -145,14 +147,14 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
         <button
           type="button"
           onClick={() => remove(id)}
-          aria-label={confirmDeleteId === id ? 'Confirmer la suppression' : 'Supprimer'}
+          aria-label={confirmDeleteId === id ? t('notes.deleteConfirmLabel') : t('notes.delete')}
           className={`h-8 rounded-lg flex items-center justify-center text-xs font-semibold ${
             confirmDeleteId === id
               ? 'px-2.5 bg-rose-600 text-white'
               : 'w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
           }`}
         >
-          {confirmDeleteId === id ? 'Supprimer ?' : <Trash2 className="w-3.5 h-3.5" />}
+          {confirmDeleteId === id ? t('notes.deleteConfirm') : <Trash2 className="w-3.5 h-3.5" />}
         </button>
       </div>
     )
@@ -174,7 +176,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
             onClick={() => setEditingId(null)}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800"
           >
-            Annuler
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -182,7 +184,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
             disabled={!editText.trim()}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-teal-600 disabled:opacity-50"
           >
-            Enregistrer
+            {t('common.save')}
           </button>
         </div>
       </div>
@@ -198,14 +200,14 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher dans mes notes…"
+          placeholder={t('notes.search')}
           className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
-            aria-label="Effacer la recherche"
+            aria-label={t('notes.clearSearch')}
             className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400"
           >
             <X className="w-4 h-4" />
@@ -220,9 +222,9 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
             <MessageCircleQuestion className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Questions pour mon médecin</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('notes.questions')}</h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Cochez-les une fois posées · elles apparaissent dans le Rapport
+              {t('notes.questionsHelp')}
             </p>
           </div>
         </div>
@@ -232,13 +234,13 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
             type="text"
             value={newQuestion}
             onChange={(e) => setNewQuestion(e.target.value)}
-            placeholder="Ex : Puis-je espacer les injections ?"
+            placeholder={t('notes.questionPlaceholder')}
             className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
           />
           <button
             type="submit"
             disabled={!newQuestion.trim()}
-            aria-label="Ajouter la question"
+            aria-label={t('notes.addQuestion')}
             className="w-10 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center disabled:opacity-40"
           >
             <Plus className="w-4 h-4" />
@@ -247,7 +249,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
 
         {openQuestions.length === 0 && askedQuestions.length === 0 && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {q ? 'Aucune question ne correspond.' : 'Notez ici les questions qui vous viennent entre deux rendez-vous.'}
+            {q ? t('notes.noQuestionMatch') : t('notes.noQuestion')}
           </p>
         )}
 
@@ -261,7 +263,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
                   <button
                     type="button"
                     onClick={() => toggleAsked(x.id)}
-                    aria-label="Marquer comme posée"
+                    aria-label={t('notes.markAsked')}
                     className="mt-0.5 w-6 h-6 shrink-0 rounded-full border-2 border-indigo-300 dark:border-indigo-700"
                   />
                   <p className="flex-1 min-w-0 text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
@@ -282,7 +284,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
               className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400"
             >
               <ChevronDown className={`w-4 h-4 transition-transform ${showAsked ? 'rotate-180' : ''}`} />
-              Déjà posées ({askedQuestions.length})
+              {t('notes.asked', { count: askedQuestions.length })}
             </button>
             {(showAsked || q) && (
               <ul className="mt-2 space-y-1.5">
@@ -291,7 +293,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
                     <button
                       type="button"
                       onClick={() => toggleAsked(x.id)}
-                      aria-label="Remettre à poser"
+                      aria-label={t('notes.markOpen')}
                       className="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-indigo-600 text-white flex items-center justify-center"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -300,7 +302,9 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
                       <p className="text-sm text-slate-500 dark:text-slate-400 line-through whitespace-pre-wrap break-words">
                         {x.text}
                       </p>
-                      <p className="text-[10px] text-slate-400">Posée le {formatShortDateFr(x.askedAt!)}</p>
+                      <p className="text-[10px] text-slate-400">
+                        {t('notes.askedOn', { date: formatShortDate(x.askedAt!) })}
+                      </p>
                     </div>
                     {itemActions(x.id, x.text)}
                   </li>
@@ -318,9 +322,9 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
             <NotebookPen className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Bloc-notes</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('notes.memo')}</h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Ce que le médecin a dit, un nom de médicament, un contact…
+              {t('notes.memoHelp')}
             </p>
           </div>
         </div>
@@ -330,7 +334,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
             rows={2}
             value={newMemo}
             onChange={(e) => setNewMemo(e.target.value)}
-            placeholder="Écrire une note…"
+            placeholder={t('notes.memoPlaceholder')}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
           />
           {newMemo.trim() && (
@@ -338,13 +342,13 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
               type="submit"
               className="w-full py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
             >
-              Ajouter la note
+              {t('notes.addMemo')}
             </button>
           )}
         </form>
 
         {visibleMemos.length === 0 ? (
-          q && <p className="text-xs text-slate-500 dark:text-slate-400">Aucune note ne correspond.</p>
+          q && <p className="text-xs text-slate-500 dark:text-slate-400">{t('notes.noMemoMatch')}</p>
         ) : (
           <ul className="space-y-1.5">
             {visibleMemos.map((m) => (
@@ -355,7 +359,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
                   <div className="flex items-start gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] font-semibold text-slate-400 mb-0.5">
-                        {formatShortDateFr(toDateKey(new Date(m.updatedAt)))}
+                        {formatShortDate(toDateKey(new Date(m.updatedAt)))}
                       </p>
                       <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words">
                         {m.text}
@@ -373,14 +377,14 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
       {/* Notes du journal */}
       <section className={card}>
         <div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Notes du journal</h3>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('notes.journal')}</h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Les « notes libres » de chaque journée · touchez pour ouvrir le jour
+            {t('notes.journalHelp')}
           </p>
         </div>
         {visibleJournal.length === 0 ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {q ? 'Aucune note du journal ne correspond.' : 'Aucune note libre pour le moment.'}
+            {q ? t('notes.noJournalMatch') : t('notes.noJournal')}
           </p>
         ) : (
           <ul className="space-y-1.5">
@@ -392,7 +396,7 @@ export function NotesPanel({ onOpenDay }: NotesPanelProps) {
                   className="w-full text-left p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <p className="text-[11px] font-bold capitalize text-teal-700 dark:text-teal-300 mb-0.5">
-                    {formatDateFr(e.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+                    {formatDate(e.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
                   </p>
                   <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words line-clamp-4">
                     {e.notes}

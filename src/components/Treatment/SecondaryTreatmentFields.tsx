@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { getTodayKey } from '../../utils/dateUtils'
 import { TreatmentSelect } from './TreatmentSelect'
 
@@ -25,20 +26,21 @@ function hasSecondaryTreatment(value: SecondaryTreatmentValue): boolean {
  * Partagé entre la première ouverture et les Paramètres.
  */
 export function SecondaryTreatmentFields({ id, value, onChange }: SecondaryTreatmentFieldsProps) {
+  const { t } = useI18n()
   return (
     <div>
       <label
         htmlFor={id}
         className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
       >
-        2e traitement (Combothérapie · optionnel)
+        {t('treatment.second')}
       </label>
       <TreatmentSelect
         id={id}
         value={value.name}
         isCustom={value.isCustom}
         allowNone
-        customPlaceholder="Nom du 2e traitement (ex: Méthotrexate 15 mg)..."
+        customPlaceholder={t('treatment.secondPlaceholder')}
         onChange={({ name, isCustom, preset }) => {
           onChange({
             ...value,
@@ -56,7 +58,7 @@ export function SecondaryTreatmentFields({ id, value, onChange }: SecondaryTreat
               htmlFor={`${id}-cycle`}
               className="block text-[11px] font-semibold text-slate-500 mb-1"
             >
-              Cycle 2e (jours)
+              {t('treatment.secondCycle')}
             </label>
             <input
               id={`${id}-cycle`}
@@ -73,7 +75,7 @@ export function SecondaryTreatmentFields({ id, value, onChange }: SecondaryTreat
               htmlFor={`${id}-next`}
               className="block text-[11px] font-semibold text-slate-500 mb-1"
             >
-              Prochaine prise
+              {t('treatment.nextDose')}
             </label>
             <input
               id={`${id}-next`}

@@ -2,6 +2,8 @@ import { Check, Droplets, Flame, Gauge, Minus, Plus, Scale, Thermometer, Utensil
 import { useEffect, useState } from 'react'
 import { db, upsertDailyEntry } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { formatNumber, useI18n } from '../../i18n'
+import { displayFood, displayTag, storedFood, storedTag } from '../../i18n/dataLabels'
 import { SaveError } from '../Common/SaveError'
 import {
   CROHN_SIGNS,
@@ -13,7 +15,7 @@ import {
   type SleepQuality,
   type StoolConsistency,
 } from '../../types'
-import { formatDateFr } from '../../utils/dateUtils'
+import { formatDate } from '../../utils/dateUtils'
 import { HBI_LEVEL_STYLES, computeHbi, getHbiLevel } from '../../utils/hbi'
 
 interface DailyJournalFormProps {
@@ -30,7 +32,7 @@ function parseWeight(input: string): number | undefined {
   return Math.round(value * 10) / 10
 }
 
-const SLIDER_LEVELS = ['Aucune', 'Très légère', 'Légère', 'Modérée', 'Forte', 'Sévère']
+const SLIDER_LEVELS = [0, 1, 2, 3, 4, 5] as const
 
 function getSliderColor(value: number): string {
   if (value === 0) return 'bg-emerald-500/30'
@@ -46,25 +48,9 @@ function getBadgeColor(value: number): string {
   return 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
 }
 
-const STOOL_CONSISTENCIES: { id: StoolConsistency; label: string }[] = [
-  { id: 'normale', label: 'Normale' },
-  { id: 'molle', label: 'Molle' },
-  { id: 'liquide', label: 'Liquide' },
-  { id: 'dure', label: 'Dure' },
-]
-
-const MOOD_OPTIONS: { id: MoodLevel; label: string }[] = [
-  { id: 'serein', label: '😊 Serein' },
-  { id: 'moyen', label: '😐 Moyen' },
-  { id: 'anxieux', label: '😟 Anxieux' },
-  { id: 'difficile', label: '😣 Difficile' },
-]
-
-const SLEEP_OPTIONS: { id: SleepQuality; label: string }[] = [
-  { id: 'bon', label: 'Bon' },
-  { id: 'moyen', label: 'Moyen' },
-  { id: 'mauvais', label: 'Mauvais' },
-]
+const STOOL_CONSISTENCIES: StoolConsistency[] = ['normale', 'molle', 'liquide', 'dure']
+const MOOD_OPTIONS: MoodLevel[] = ['serein', 'moyen', 'anxieux', 'difficile']
+const SLEEP_OPTIONS: SleepQuality[] = ['bon', 'moyen', 'mauvais']
 
 export function DailyJournalForm({
   dateKey,
@@ -72,6 +58,7 @@ export function DailyJournalForm({
   onClose,
   isModal = false,
 }: DailyJournalFormProps) {
+  const { t } = useI18n()
   const [digestivePain, setDigestivePain] = useState(0)
   const [jointPain, setJointPain] = useState(0)
   const [fatigue, setFatigue] = useState(0)
@@ -113,7 +100,7 @@ export function DailyJournalForm({
         setSleepQuality(entry.sleepQuality)
         setWaterGlasses(entry.waterGlasses ?? 4)
         setSuspectedFoods(entry.suspectedFoods ?? [])
-        setWeightInput(entry.weightKg !== undefined ? String(entry.weightKg).replace('.', ',') : '')
+        setWeightInput(entry.weightKg !== undefined ? formatNumber(entry.weightKg) : '')
         setCrohnSigns(entry.crohnSigns ?? [])
         setTags(entry.tags ?? [])
         setNotes(entry.notes ?? '')
@@ -143,11 +130,11 @@ export function DailyJournalForm({
   }, [dateKey])
 
   function toggleTag(tag: string) {
-    setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
+    setTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]))
   }
 
   function handleAddCustomTag() {
-    const trimmed = customTag.trim()
+    const trimmed = storedTag(customTag)
     if (!trimmed) return
     if (!tags.includes(trimmed)) {
       setTags((prev) => [...prev, trimmed])
@@ -162,7 +149,7 @@ export function DailyJournalForm({
   }
 
   function handleAddCustomFood() {
-    const trimmed = customFood.trim()
+    const trimmed = storedFood(customFood)
     if (!trimmed) return
     if (!suspectedFoods.includes(trimmed)) {
       setSuspectedFoods((prev) => [...prev, trimmed])
@@ -227,22 +214,22 @@ export function DailyJournalForm({
       <div className="space-y-4">
         {[
           {
-            label: 'Douleurs digestives / transit',
+            label: t('journal.digestivePain'),
             value: digestivePain,
             setter: setDigestivePain,
           },
           {
-            label: 'Douleurs articulaires / lombaires',
+            label: t('journal.jointPain'),
             value: jointPain,
             setter: setJointPain,
           },
           {
-            label: 'Fatigue / état général',
+            label: t('journal.fatigue'),
             value: fatigue,
             setter: setFatigue,
           },
           {
-            label: 'Migraines / maux de tête',
+            label: t('journal.migraine'),
             value: migraine,
             setter: setMigraine,
           },
@@ -257,7 +244,7 @@ export function DailyJournalForm({
                   item.value,
                 )}`}
               >
-                {item.value}/5 · {SLIDER_LEVELS[item.value]}
+                {item.value}/5 · {t(`journal.level.${SLIDER_LEVELS[item.value] ?? 0}`)}
               </span>
             </div>
             <input
@@ -266,6 +253,7 @@ export function DailyJournalForm({
               max={5}
               step={1}
               value={item.value}
+              aria-label={item.label}
               onChange={(e) => item.setter(Number(e.target.value))}
               className={`w-full symptom-slider ${getSliderColor(item.value)}`}
             />
@@ -285,14 +273,14 @@ export function DailyJournalForm({
       <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            Transit & Selles
+            {t('journal.stools')}
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setStoolCount((c) => Math.max(0, c - 1))}
               className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
-              aria-label="Diminuer le nombre de selles"
+              aria-label={t('journal.fewerStools')}
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -303,7 +291,7 @@ export function DailyJournalForm({
               type="button"
               onClick={() => setStoolCount((c) => c + 1)}
               className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
-              aria-label="Augmenter le nombre de selles"
+              aria-label={t('journal.moreStools')}
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -313,18 +301,18 @@ export function DailyJournalForm({
         <div className="grid grid-cols-4 gap-1.5">
           {STOOL_CONSISTENCIES.map((c) => (
             <button
-              key={c.id}
+              key={c}
               type="button"
-              onClick={() => setStoolConsistency(c.id)}
+              onClick={() => setStoolConsistency(c)}
               className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors ${
-                stoolConsistency === c.id
-                  ? c.id === 'liquide'
+                stoolConsistency === c
+                  ? c === 'liquide'
                     ? 'bg-amber-500 text-white border-amber-500'
                     : 'bg-teal-600 text-white border-teal-600'
                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
             >
-              {c.label}
+              {t(`journal.stool.${c}`)}
             </button>
           ))}
         </div>
@@ -339,7 +327,7 @@ export function DailyJournalForm({
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
             }`}
           >
-            Selles nocturnes
+            {t('journal.nocturnalStools')}
           </button>
           <button
             type="button"
@@ -350,7 +338,7 @@ export function DailyJournalForm({
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
             }`}
           >
-            Présence de sang
+            {t('journal.blood')}
           </button>
         </div>
       </div>
@@ -359,10 +347,10 @@ export function DailyJournalForm({
       <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-2.5">
         <div>
           <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
-            Autres signes aujourd'hui
+            {t('journal.signs')}
           </span>
           <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-            Facultatif · cochez seulement si présent
+            {t('journal.signsHelp')}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -372,7 +360,7 @@ export function DailyJournalForm({
               <button
                 key={sign.id}
                 type="button"
-                title={sign.hint}
+                title={sign.hint && t(sign.hint)}
                 onClick={() => toggleSign(sign.id)}
                 className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
                   active
@@ -380,14 +368,14 @@ export function DailyJournalForm({
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {sign.label}
+                {t(`journal.sign.${sign.id}`)}
               </button>
             )
           })}
         </div>
         {crohnSigns.includes('uveite') && (
           <p className="text-[11px] text-rose-700 dark:text-rose-300">
-            Un œil rouge et douloureux doit être montré rapidement à un médecin.
+            {t('journal.uveitisWarning')}
           </p>
         )}
       </div>
@@ -397,9 +385,11 @@ export function DailyJournalForm({
         <span className="flex items-center gap-2.5">
           <Scale className="w-4 h-4 text-teal-600 dark:text-teal-400" />
           <span>
-            <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">Poids</span>
+            <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {t('journal.weight')}
+            </span>
             <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-              Facultatif · une fois par semaine suffit
+              {t('journal.weightHelp')}
             </span>
           </span>
         </span>
@@ -420,7 +410,7 @@ export function DailyJournalForm({
       </label>
       {weightInvalid && (
         <p className="-mt-3 text-[11px] text-rose-600 dark:text-rose-400">
-          Poids non reconnu : écrivez par exemple 72,5.
+          {t('journal.weightInvalid')}
         </p>
       )}
 
@@ -445,9 +435,9 @@ export function DailyJournalForm({
             <Thermometer className="w-4 h-4" />
           </div>
           <div className="text-left">
-            <p className="text-sm font-semibold">Fièvre / Infection</p>
+            <p className="text-sm font-semibold">{t('journal.fever')}</p>
             <p className="text-[11px] opacity-80">
-              À signaler avant une injection de biothérapie
+              {t('journal.feverHelp')}
             </p>
           </div>
         </div>
@@ -465,26 +455,26 @@ export function DailyJournalForm({
       {/* Bien-être : Moral, Sommeil & Hydratation */}
       <div className="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-slate-800/50 border border-sky-200/60 dark:border-slate-700/60 space-y-3">
         <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
-          Bien-être du jour
+          {t('journal.wellbeing')}
         </span>
 
         <div>
           <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-            Moral / État d'esprit
+            {t('journal.mood')}
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {MOOD_OPTIONS.map((m) => (
               <button
-                key={m.id}
+                key={m}
                 type="button"
-                onClick={() => setMood((prev) => (prev === m.id ? undefined : m.id))}
+                onClick={() => setMood((prev) => (prev === m ? undefined : m))}
                 className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors ${
-                  mood === m.id
+                  mood === m
                     ? 'bg-sky-600 text-white border-sky-600'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {m.label}
+                {t(`journal.mood.${m}`)}
               </button>
             ))}
           </div>
@@ -493,21 +483,21 @@ export function DailyJournalForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div>
             <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-              Qualité du sommeil
+              {t('journal.sleep')}
             </span>
             <div className="grid grid-cols-3 gap-1.5">
               {SLEEP_OPTIONS.map((s) => (
                 <button
-                  key={s.id}
+                  key={s}
                   type="button"
-                  onClick={() => setSleepQuality((prev) => (prev === s.id ? undefined : s.id))}
+                  onClick={() => setSleepQuality((prev) => (prev === s ? undefined : s))}
                   className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors ${
-                    sleepQuality === s.id
+                    sleepQuality === s
                       ? 'bg-teal-600 text-white border-teal-600'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  {s.label}
+                  {t(`journal.sleep.${s}`)}
                 </button>
               ))}
             </div>
@@ -515,14 +505,14 @@ export function DailyJournalForm({
 
           <div>
             <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-              Hydratation (verres d'eau)
+              {t('journal.water')}
             </span>
             <div className="flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1">
               <button
                 type="button"
                 onClick={() => setWaterGlasses((w) => Math.max(0, w - 1))}
                 className="p-1 text-slate-500 hover:text-slate-800"
-                aria-label="Diminuer l'eau"
+                aria-label={t('journal.lessWater')}
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
@@ -534,7 +524,7 @@ export function DailyJournalForm({
                 type="button"
                 onClick={() => setWaterGlasses((w) => w + 1)}
                 className="p-1 text-slate-500 hover:text-slate-800"
-                aria-label="Augmenter l'eau"
+                aria-label={t('journal.moreWater')}
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -548,7 +538,7 @@ export function DailyJournalForm({
         <div className="flex items-center gap-1.5">
           <Utensils className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-            Aliments suspectés (si douleur)
+            {t('journal.foods')}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -565,7 +555,7 @@ export function DailyJournalForm({
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {food}
+                {displayFood(food)}
               </button>
             )
           })}
@@ -581,14 +571,14 @@ export function DailyJournalForm({
                 handleAddCustomFood()
               }
             }}
-            placeholder="Autre aliment suspecté (ex: Oignon, Chocolat)..."
+            placeholder={t('journal.foodPlaceholder')}
             className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
           />
           <button
             type="button"
             onClick={handleAddCustomFood}
             className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-800 dark:text-amber-300 hover:bg-amber-500/30"
-            aria-label="Ajouter l'aliment"
+            aria-label={t('journal.addFood')}
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -600,7 +590,7 @@ export function DailyJournalForm({
         <div className="flex items-center gap-1.5 mb-2">
           <Flame className="w-3.5 h-3.5 text-slate-400" />
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Facteurs & Tags rapides
+            {t('journal.tags')}
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -617,7 +607,7 @@ export function DailyJournalForm({
                     : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {tag}
+                {displayTag(tag)}
               </button>
             )
           })}
@@ -633,14 +623,14 @@ export function DailyJournalForm({
                 handleAddCustomTag()
               }
             }}
-            placeholder="Ajouter un tag personnalisé..."
+            placeholder={t('journal.tagPlaceholder')}
             className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
           />
           <button
             type="button"
             onClick={handleAddCustomTag}
             className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700"
-            aria-label="Ajouter le tag"
+            aria-label={t('journal.addTag')}
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -650,13 +640,13 @@ export function DailyJournalForm({
       {/* Free text note */}
       <div>
         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-          Note libre
+          {t('journal.note')}
         </label>
         <textarea
           rows={3}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Précisez vos symptômes, repas, transit, ressenti..."
+          placeholder={t('journal.notePlaceholder')}
           className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500"
         />
       </div>
@@ -667,10 +657,10 @@ export function DailyJournalForm({
           <Gauge className="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400" />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              Score de Harvey-Bradshaw
+              {t('hbi.title')}
             </p>
             <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-              Estimation pour la maladie de Crohn, calculée avec ce journal. Ne remplace pas l'avis du médecin.
+              {t('journal.hbiHelp')}
             </p>
           </div>
         </div>
@@ -694,12 +684,12 @@ export function DailyJournalForm({
         {savedToast ? (
           <>
             <Check className="w-4 h-4" />
-            Enregistré !
+            {t('journal.saved')}
           </>
         ) : saving ? (
-          'Enregistrement...'
+          t('common.saving')
         ) : (
-          'Enregistrer la journée'
+          t('journal.save')
         )}
       </button>
     </form>
@@ -712,6 +702,7 @@ interface DailyJournalSheetProps {
 }
 
 export function DailyJournalSheet({ dateKey, onClose }: DailyJournalSheetProps) {
+  const { t } = useI18n()
   if (!dateKey) return null
 
   return (
@@ -720,15 +711,16 @@ export function DailyJournalSheet({ dateKey, onClose }: DailyJournalSheetProps) 
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400">
-              Journal quotidien
+              {t('journal.daily')}
             </p>
             <h2 className="text-base font-bold capitalize text-slate-900 dark:text-white">
-              {formatDateFr(dateKey)}
+              {formatDate(dateKey)}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />

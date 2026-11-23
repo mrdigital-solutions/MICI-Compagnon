@@ -1,5 +1,6 @@
 import { Copy, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useI18n } from '../../i18n'
 import {
   detectInstallMethod,
   isIosDevice,
@@ -7,6 +8,7 @@ import {
   subscribePwaInstall,
   type InstallMethod,
 } from '../../utils/pwaInstall'
+import { RichText } from './RichText'
 
 const DISMISS_KEY = 'mici-install-banner-dismissed-until'
 const DISMISS_DAYS = 7
@@ -30,32 +32,12 @@ function rememberDismiss(): void {
 
 /** Consignes d'installation selon le téléphone et le navigateur. */
 export function InstallInstructions({ method }: { method: InstallMethod }) {
+  const { t } = useI18n()
   if (method === 'in-app') {
-    return (
-      <>
-        Vous êtes dans le navigateur de Facebook / Instagram, qui ne permet pas d'installer
-        l'appli. Touchez <strong>⋯</strong> (en haut à droite) puis{' '}
-        <strong>{isIosDevice() ? 'Ouvrir dans Safari' : 'Ouvrir dans le navigateur'}</strong>,
-        puis installez-la depuis {isIosDevice() ? 'Safari' : 'Chrome'}.
-      </>
-    )
+    return <RichText text={t(isIosDevice() ? 'install.inAppIos' : 'install.inAppOther')} />
   }
-  if (method === 'ios') {
-    return (
-      <>
-        Touchez <strong>Partager</strong> (le carré avec une flèche vers le haut), puis{' '}
-        <strong>Sur l'écran d'accueil</strong>.
-      </>
-    )
-  }
-  if (method === 'android') {
-    return (
-      <>
-        Touchez le menu <strong>⋮</strong> (en haut à droite), puis{' '}
-        <strong>Ajouter à l'écran d'accueil</strong> ou <strong>Installer l'application</strong>.
-      </>
-    )
-  }
+  if (method === 'ios') return <RichText text={t('install.ios')} />
+  if (method === 'android') return <RichText text={t('install.android')} />
   return null
 }
 
@@ -64,6 +46,7 @@ export function InstallInstructions({ method }: { method: InstallMethod }) {
  * avec un bouton quand le navigateur le permet, sinon les consignes adaptées.
  */
 export function InstallBanner() {
+  const { t } = useI18n()
   const [method, setMethod] = useState<InstallMethod>(() => detectInstallMethod())
   const [dismissed, setDismissed] = useState(isDismissed)
   const [copied, setCopied] = useState(false)
@@ -96,7 +79,7 @@ export function InstallBanner() {
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-              Installer MICI Compagnon sur votre écran d'accueil
+              {t('install.bannerTitle')}
             </p>
             {method !== 'prompt' && (
               <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
@@ -112,13 +95,13 @@ export function InstallBanner() {
               onClick={() => promptPwaInstall()}
               className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
             >
-              Installer
+              {t('install.button')}
             </button>
           )}
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Fermer"
+            aria-label={t('common.close')}
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
@@ -132,7 +115,7 @@ export function InstallBanner() {
           className="mt-2 ml-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 text-xs font-semibold"
         >
           <Copy className="w-3.5 h-3.5" />
-          {copied ? 'Lien copié : collez-le dans votre navigateur' : 'Copier le lien'}
+          {copied ? t('install.linkCopied') : t('install.copyLink')}
         </button>
       )}
     </div>

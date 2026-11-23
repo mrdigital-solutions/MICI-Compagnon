@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { t } from '../i18n'
 
 /**
  * État de la connexion IndexedDB, partagé avec l'interface.
@@ -67,15 +68,15 @@ export function describeSaveError(err: unknown): string {
   const health = getDbHealth()
   const name = err instanceof Error ? err.name : ''
   if (err instanceof SaveTimeoutError || health === 'blocked' || health === 'outdated') {
-    return "L'enregistrement n'a pas abouti : l'application est probablement ouverte dans une autre fenêtre ou en arrière-plan. Fermez complètement l'application (et les autres onglets du site), rouvrez-la puis réessayez. Vos données existantes sont conservées."
+    return t('saveError.blocked')
   }
   if (name === 'QuotaExceededError') {
-    return "L'enregistrement a échoué : l'espace de stockage de l'appareil est plein. Libérez de la place puis réessayez."
+    return t('saveError.quota')
   }
   if (name === 'DatabaseClosedError' || health === 'closed') {
-    return "La base de données locale a été fermée. Rechargez l'application puis réessayez. Vos données existantes sont conservées."
+    return t('saveError.closed')
   }
-  return "L'enregistrement a échoué. Réessayez ; si le problème persiste, fermez puis rouvrez l'application. Vos données existantes sont conservées."
+  return t('saveError.generic')
 }
 
 // ---------------------------------------------------------------------------

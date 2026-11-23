@@ -22,6 +22,7 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../db/database'
+import { useI18n } from '../../i18n'
 import { addDays, getTodayKey } from '../../utils/dateUtils'
 import { TIP_TONE_CLASSES, buildTipSequence, type TipVisual } from '../../utils/wellnessTips'
 
@@ -50,6 +51,7 @@ function prefersReducedMotion(): boolean {
 }
 
 export function WellnessTipTicker() {
+  const { language, t } = useI18n()
   const today = getTodayKey()
   const settings = useLiveQuery(() => db.settings.get('default'), [])
   const injections = useLiveQuery(() => db.injections.where('status').equals('planned').toArray(), [])
@@ -59,13 +61,16 @@ export function WellnessTipTicker() {
   )
 
   const tips = useMemo(
-    () => buildTipSequence({ today, settings, injections, dailyEntries }),
-    [today, settings, injections, dailyEntries],
+    () => {
+      void language // textes traduits à la construction : à refaire quand la langue change
+      return buildTipSequence({ today, settings, injections, dailyEntries })
+    },
+    [today, settings, injections, dailyEntries, language],
   )
-  const personalCount = tips.filter((t) => t.personal).length
+  const personalCount = tips.filter((x) => x.personal).length
   const personalKey = tips
-    .filter((t) => t.personal)
-    .map((t) => t.id)
+    .filter((x) => x.personal)
+    .map((x) => x.id)
     .join('|')
 
   const [index, setIndex] = useState(0)
@@ -122,8 +127,8 @@ export function WellnessTipTicker() {
 
   return (
     <section
-      aria-roledescription="carrousel"
-      aria-label="Conseils bien-être"
+      aria-roledescription={t('tips.carousel')}
+      aria-label={t('tips.label')}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onTouchStart={handleTouchStart}
@@ -152,7 +157,7 @@ export function WellnessTipTicker() {
             {tip.personal ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900">
                 <UserRound className="w-3 h-3" />
-                Pour vous
+                {t('tips.forYou')}
               </span>
             ) : (
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -194,15 +199,15 @@ export function WellnessTipTicker() {
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium text-slate-400">
           {tip.personal
-            ? `Pour vous ${safeIndex + 1} / ${personalCount}`
-            : `Conseil ${safeIndex - personalCount + 1} / ${count - personalCount}`}
-          <span className="hidden sm:inline"> · Repère bien-être, non médical</span>
+            ? t('tips.forYouCount', { n: safeIndex + 1, total: personalCount })
+            : t('tips.count', { n: safeIndex - personalCount + 1, total: count - personalCount })}
+          <span className="hidden sm:inline"> · {t('tips.disclaimer')}</span>
         </span>
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => goTo(safeIndex - 1, true)}
-            aria-label="Conseil précédent"
+            aria-label={t('tips.previous')}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 bg-slate-100/80 dark:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -210,7 +215,7 @@ export function WellnessTipTicker() {
           <button
             type="button"
             onClick={() => goTo(safeIndex + 1, true)}
-            aria-label="Conseil suivant"
+            aria-label={t('tips.next')}
             className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 bg-slate-100/80 dark:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100"
           >
             <ChevronRight className="w-4 h-4" />
@@ -218,7 +223,7 @@ export function WellnessTipTicker() {
         </div>
       </div>
       <p className="sm:hidden -mt-1 text-[10px] text-slate-400">
-        Repère bien-être, non médical · glissez pour changer
+        {t('tips.disclaimerSwipe')}
       </p>
     </section>
   )

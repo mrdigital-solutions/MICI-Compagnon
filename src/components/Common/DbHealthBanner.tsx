@@ -1,7 +1,9 @@
 import { AlertTriangle } from 'lucide-react'
 import { dismissSaveToast, useDbHealth, useSaveToast } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
 
 export function DbHealthBanner() {
+  const { t } = useI18n()
   const health = useDbHealth()
   const toast = useSaveToast()
   if (health === 'ok') {
@@ -18,10 +20,10 @@ export function DbHealthBanner() {
 
   const message =
     health === 'blocked'
-      ? "Une autre fenêtre ou une ancienne version de l'application bloque l'accès à vos données. Fermez complètement l'application et les autres onglets du site, puis rouvrez-la."
+      ? t('db.blocked')
       : health === 'outdated'
-        ? "Une nouvelle version de l'application est ouverte ailleurs. Rechargez cette page pour continuer à enregistrer."
-        : "L'accès aux données locales a été interrompu. Rechargez l'application pour continuer à enregistrer."
+        ? t('db.outdated')
+        : t('db.closed')
 
   return (
     <div
@@ -35,7 +37,7 @@ export function DbHealthBanner() {
         onClick={() => window.location.reload()}
         className="shrink-0 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-bold"
       >
-        Recharger
+        {t('common.reload')}
       </button>
     </div>
   )

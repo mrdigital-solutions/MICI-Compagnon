@@ -79,7 +79,7 @@ describe('buildMedicalReport', () => {
       labResults: [{ date: '2026-11-10', erythrocytes: 4.1, createdAt: '' }],
     })
     expect(report.labComparisons[0].outOfRange).toBe(false)
-    expect(formatReportAsText(report)).toContain('réf. 3.80 – 5.10')
+    expect(formatReportAsText(report)).toContain('réf. 3,80 – 5,10')
   })
 
   it('parle de « prises » pour un traitement oral', () => {

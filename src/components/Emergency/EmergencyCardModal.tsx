@@ -13,6 +13,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { useI18n, type Language } from '../../i18n'
+import { displayTreatment } from '../../i18n/dataLabels'
+import { LanguageButtons } from '../Common/LanguageSwitcher'
 import { SaveError } from '../Common/SaveError'
 import type { AppSettings } from '../../types'
 
@@ -24,6 +27,9 @@ interface EmergencyCardModalProps {
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 
 export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProps) {
+  const { language, t } = useI18n()
+  // Message à montrer : modifiable en voyage sans changer la langue de l'application
+  const [messageLanguage, setMessageLanguage] = useState<Language>(language)
   const [view, setView] = useState<'toilet' | 'medical'>('toilet')
   const [editing, setEditing] = useState(false)
 
@@ -124,13 +130,14 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="w-6 h-6" />
             <div>
-              <h2 className="text-base font-extrabold">Carte Urgence & Infos</h2>
-              <p className="text-[11px] text-rose-100">Accès rapide hors-ligne</p>
+              <h2 className="text-base font-extrabold">{t('emergency.title')}</h2>
+              <p className="text-[11px] text-rose-100">{t('emergency.subtitle')}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white"
           >
             <X className="w-5 h-5" />
@@ -150,7 +157,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Toilettes & Priorité
+                {t('emergency.tab.toilet')}
               </button>
               <button
                 type="button"
@@ -161,7 +168,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Fiche Secours
+                {t('emergency.tab.medical')}
               </button>
             </div>
           </div>
@@ -170,15 +177,23 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
         <div className="p-5 space-y-4 overflow-y-auto">
           {!editing && view === 'toilet' && (
             <div className="space-y-4">
-              <div className="p-6 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800/70 text-center space-y-3">
+              <LanguageButtons
+                value={messageLanguage}
+                onChange={setMessageLanguage}
+                label={t('emergency.messageLanguage')}
+              />
+              <div
+                lang={messageLanguage}
+                className="p-6 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800/70 text-center space-y-3"
+              >
                 <span className="inline-block px-3 py-1 rounded-full bg-rose-500 text-white text-[11px] font-extrabold uppercase tracking-wider">
-                  Urgence Médicale · MICI
+                  {t('emergency.toilet.badge', undefined, messageLanguage)}
                 </span>
                 <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
-                  Je suis atteint(e) d'une maladie chronique de l'intestin (Crohn / RCH).
+                  {t('emergency.toilet.condition', undefined, messageLanguage)}
                 </p>
                 <p className="text-base font-bold text-rose-700 dark:text-rose-300">
-                  Merci de me laisser accéder aux toilettes en urgence.
+                  {t('emergency.toilet.request', undefined, messageLanguage)}
                 </p>
               </div>
 
@@ -188,7 +203,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                   <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 space-y-2.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-slate-700 dark:text-slate-200">
-                        Ma carte de priorité / AFA
+                        {t('emergency.card.mine')}
                       </span>
                       <div className="flex items-center gap-1">
                         <button
@@ -197,12 +212,12 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold"
                         >
                           <Maximize2 className="w-3 h-3" />
-                          Agrandir
+                          {t('emergency.card.enlarge')}
                         </button>
                         <button
                           type="button"
                           onClick={handleRemoveCard}
-                          aria-label="Supprimer la carte"
+                          aria-label={t('emergency.card.delete')}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -216,7 +231,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                     >
                       <img
                         src={cardPreviewUrl}
-                        alt="Carte de priorité"
+                        alt={t('emergency.card.alt')}
                         className="w-full max-h-56 object-contain bg-slate-50 dark:bg-slate-900"
                       />
                     </button>
@@ -228,7 +243,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                     className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border-2 border-dashed border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-50 text-xs font-bold text-rose-700 dark:text-rose-300 transition-colors"
                   >
                     <Camera className="w-4 h-4" />
-                    Ajouter ma carte en photo (AFA / CMI Priorité)
+                    {t('emergency.card.add')}
                   </button>
                 )}
                 <SaveError message={saveError} />
@@ -242,7 +257,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
               </div>
 
               <p className="text-[11px] text-center text-slate-400">
-                Stocké uniquement sur votre téléphone · Aucune donnée médicale affichée ici.
+                {t('emergency.privacy')}
               </p>
             </div>
           )}
@@ -255,12 +270,12 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                     <div className="flex items-center gap-2">
                       <User className="w-4 h-4 text-slate-400" />
                       <strong className="text-slate-900 dark:text-white">
-                        {settings.patientName || 'Patient'}
+                        {settings.patientName || t('emergency.patient')}
                       </strong>
                     </div>
                     {settings.bloodGroup && (
                       <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-extrabold">
-                        Groupe {settings.bloodGroup}
+                        {t('emergency.bloodGroupShort', { group: settings.bloodGroup })}
                       </span>
                     )}
                   </div>
@@ -268,34 +283,37 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
 
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Traitement en cours
+                    {t('emergency.treatment')}
                   </span>
                   <div className="text-right">
                     <strong className="block text-slate-900 dark:text-white">
-                      {settings.treatmentName}
-                      {settings.secondaryTreatmentName && ` + ${settings.secondaryTreatmentName}`}
+                      {displayTreatment(settings.treatmentName)}
+                      {settings.secondaryTreatmentName &&
+                        ` + ${displayTreatment(settings.secondaryTreatmentName)}`}
                     </strong>
                     <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                      Biothérapie / Immunosuppresseur
+                      {t('emergency.treatmentType')}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-start justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Allergies</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t('emergency.allergies')}
+                  </span>
                   <strong className="text-right text-slate-900 dark:text-white">
-                    {settings.allergies || 'Aucune signalée'}
+                    {settings.allergies || t('emergency.noAllergies')}
                   </strong>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                     <Stethoscope className="w-3.5 h-3.5" />
-                    <span>Gastro</span>
+                    <span>{t('emergency.gastro')}</span>
                   </div>
                   <div className="text-right">
                     <strong className="block text-slate-900 dark:text-white">
-                      {settings.doctorName || 'Non renseigné'}
+                      {settings.doctorName || t('common.notProvided')}
                     </strong>
                     {settings.doctorPhone && (
                       <a
@@ -313,11 +331,11 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                       <HeartHandshake className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Proche à prévenir</span>
+                      <span>{t('emergency.contact')}</span>
                     </div>
                     <div className="text-right">
                       <strong className="block text-slate-900 dark:text-white">
-                        {settings.emergencyContactName || 'Contact'}
+                        {settings.emergencyContactName || t('emergency.contactFallback')}
                       </strong>
                       {settings.emergencyContactPhone && (
                         <a
@@ -334,7 +352,9 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
 
                 {settings.emergencyNotes && (
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-700 text-xs">
-                    <p className="text-slate-500 dark:text-slate-400 mb-0.5">Autres notes :</p>
+                    <p className="text-slate-500 dark:text-slate-400 mb-0.5">
+                      {t('emergency.notesLabel')}
+                    </p>
                     <p className="font-semibold text-slate-800 dark:text-slate-100">
                       {settings.emergencyNotes}
                     </p>
@@ -348,7 +368,7 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                Modifier mes informations médicales
+                {t('emergency.edit')}
               </button>
             </div>
           )}
@@ -358,26 +378,26 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Nom & Prénom
+                    {t('emergency.form.name')}
                   </label>
                   <input
                     type="text"
                     value={patientName}
                     onChange={(e) => setPatientName(e.target.value)}
-                    placeholder="Prénom Nom"
+                    placeholder={t('emergency.form.namePlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Groupe sanguin
+                    {t('emergency.form.bloodGroup')}
                   </label>
                   <select
                     value={bloodGroup}
                     onChange={(e) => setBloodGroup(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   >
-                    <option value="">Non renseigné</option>
+                    <option value="">{t('common.notProvided')}</option>
                     {BLOOD_GROUPS.map((bg) => (
                       <option key={bg} value={bg}>
                         {bg}
@@ -389,13 +409,13 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Allergies médicamenteuses / autres
+                  {t('emergency.form.allergies')}
                 </label>
                 <input
                   type="text"
                   value={allergies}
                   onChange={(e) => setAllergies(e.target.value)}
-                  placeholder="Ex: Pénicilline, aucune..."
+                  placeholder={t('emergency.form.allergiesPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                 />
               </div>
@@ -403,25 +423,25 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Gastro-entérologue
+                    {t('emergency.form.doctor')}
                   </label>
                   <input
                     type="text"
                     value={doctorName}
                     onChange={(e) => setDoctorName(e.target.value)}
-                    placeholder="Dr ..."
+                    placeholder={t('emergency.form.doctorPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Tél. Gastro
+                    {t('emergency.form.doctorPhone')}
                   </label>
                   <input
                     type="tel"
                     value={doctorPhone}
                     onChange={(e) => setDoctorPhone(e.target.value)}
-                    placeholder="04 72..."
+                    placeholder={t('emergency.form.doctorPhonePlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
@@ -430,25 +450,25 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Proche à prévenir
+                    {t('emergency.contact')}
                   </label>
                   <input
                     type="text"
                     value={emergencyContactName}
                     onChange={(e) => setEmergencyContactName(e.target.value)}
-                    placeholder="Nom du proche"
+                    placeholder={t('emergency.form.contactPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Tél. proche
+                    {t('emergency.form.contactPhone')}
                   </label>
                   <input
                     type="tel"
                     value={emergencyContactPhone}
                     onChange={(e) => setEmergencyContactPhone(e.target.value)}
-                    placeholder="06 ..."
+                    placeholder={t('emergency.form.contactPhonePlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
@@ -456,13 +476,13 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Autres notes
+                  {t('emergency.form.notes')}
                 </label>
                 <textarea
                   rows={2}
                   value={emergencyNotes}
                   onChange={(e) => setEmergencyNotes(e.target.value)}
-                  placeholder="N° Sécu, hôpital de suivi..."
+                  placeholder={t('emergency.form.notesPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                 />
               </div>
@@ -475,14 +495,14 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                   onClick={() => setEditing(false)}
                   className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
                 >
-                  Annuler
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="flex-1 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-semibold"
                 >
-                  {saving ? 'Enregistrement...' : 'Enregistrer'}
+                  {saving ? t('common.saving') : t('common.save')}
                 </button>
               </div>
             </form>
@@ -499,13 +519,13 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
             type="button"
             onClick={() => setFullscreenCard(false)}
             className="self-end mb-3 p-2.5 rounded-full bg-white/15 text-white"
-            aria-label="Fermer l'aperçu"
+            aria-label={t('emergency.card.closePreview')}
           >
             <X className="w-6 h-6" />
           </button>
           <img
             src={cardPreviewUrl}
-            alt="Carte de priorité en plein écran"
+            alt={t('emergency.card.altFull')}
             className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl"
           />
         </div>

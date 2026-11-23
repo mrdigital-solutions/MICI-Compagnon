@@ -16,6 +16,8 @@ traitement, journal des symptômes, bilans biologiques et rapport à présenter 
   calprotectine, transaminases, GGT, NFS), graphiques d'évolution, normes selon le sexe.
 - **Rapport médecin** : synthèse de la période, effet « fin de dose », export PDF.
 - **Carte urgence** : carte toilettes, fiche secours et photo de la carte de priorité.
+- **Français et anglais** (« IBD Companion ») : écrans, rapport PDF, notifications et agenda. La
+  lecture automatique des PDF de bilans reste réservée aux comptes rendus français.
 
 ## Confidentialité
 
@@ -50,6 +52,7 @@ src/
   db/           base locale Dexie, planning des prises, sauvegarde / restauration
   utils/        dates, lecture des bilans, rapport, rappels, agenda .ics
   config/       version, nouveautés, liste des traitements
+  i18n/         dictionnaires FR / EN, choix de la langue, libellés des valeurs enregistrées
 ```
 
 ## Avertissement

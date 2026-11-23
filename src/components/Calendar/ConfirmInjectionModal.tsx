@@ -2,6 +2,8 @@ import { Syringe, X } from 'lucide-react'
 import { useState } from 'react'
 import { getAllowedSites, getNextRecommendedSite, markInjectionDone } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
+import { useI18n } from '../../i18n'
+import { displayTreatment } from '../../i18n/dataLabels'
 import { SaveError } from '../Common/SaveError'
 import type { InjectionRecord, InjectionSite, InjectionZonePreference } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
@@ -23,6 +25,7 @@ export function ConfirmInjectionModal({
   zonePreference,
   onClose,
 }: ConfirmInjectionModalProps) {
+  const { t } = useI18n()
   const oral = isOralTreatment(treatmentName)
   // Le site prévu est gardé seulement s'il fait partie des zones choisies
   const plannedSiteAllowed =
@@ -70,14 +73,17 @@ export function ConfirmInjectionModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {oral ? 'Valider la prise' : "Valider l'injection"}
+                {oral ? t('confirm.title.oral') : t('confirm.title.injection')}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{treatmentName}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {displayTreatment(treatmentName)}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
@@ -87,7 +93,7 @@ export function ConfirmInjectionModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              {oral ? 'Date réelle de la prise' : "Date réelle d'injection"}
+              {oral ? t('confirm.date.oral') : t('confirm.date.injection')}
             </label>
             <input
               type="date"
@@ -101,7 +107,7 @@ export function ConfirmInjectionModal({
           {!oral && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                Point d'injection (rotation)
+                {t('confirm.site')}
               </label>
               <InjectionSiteSelector
                 value={site}
@@ -113,13 +119,13 @@ export function ConfirmInjectionModal({
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              Remarque (optionnel)
+              {t('confirm.note')}
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ex: Légère rougeur au point d'injection..."
+              placeholder={t('confirm.notePlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
             />
           </div>
@@ -132,14 +138,14 @@ export function ConfirmInjectionModal({
               onClick={onClose}
               className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
             >
-              Annuler
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="flex-1 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
             >
-              {saving ? 'Validation...' : 'Enregistrer'}
+              {saving ? t('confirm.submitting') : t('common.save')}
             </button>
           </div>
         </form>

@@ -9,8 +9,8 @@ import { JournalTab } from './components/Journal/JournalTab'
 import { TopNav } from './components/Layout/TopNav'
 import { SettingsModal } from './components/Settings/SettingsModal'
 import { BreathingModal } from './components/Wellness/BreathingModal'
-import { SupportBetaBubble } from './components/Wellness/SupportBetaBubble'
-import { TodayEventsBubble } from './components/Wellness/TodayEventsBubble'
+import { PromoBubbles } from './components/Wellness/PromoBubbles'
+import { TodayEventsBubble, buildTodayEvents } from './components/Wellness/TodayEventsBubble'
 import { DbHealthBanner } from './components/Common/DbHealthBanner'
 import { InstallBanner } from './components/Common/InstallBanner'
 import { DEFAULT_SETTINGS, db, ensureDefaultSettings } from './db/database'
@@ -18,7 +18,9 @@ import { quickWrite } from './db/dbHealth'
 import { initLanguage, useI18n } from './i18n'
 import { displayTreatment } from './i18n/dataLabels'
 import type { AppTab } from './types'
+import { getTodayKey } from './utils/dateUtils'
 import { triggerLocalReminderIfNeeded } from './utils/notifications'
+import { wasSeenToday } from './utils/todayEventsSeen'
 
 // Onglets chargés à la demande : ils embarquent la librairie de graphiques (recharts)
 const LabsTab = lazy(() =>
@@ -51,6 +53,13 @@ export function App() {
   }, [settings])
 
   const currentSettings = settings ?? DEFAULT_SETTINGS
+
+  // La fenêtre « Aujourd'hui » (injection, rendez-vous…) passe avant les bulles d'avis et de soutien
+  const todayKey = getTodayKey()
+  const todayEventsPending =
+    Boolean(settings?.onboardingCompleted) &&
+    !wasSeenToday(todayKey) &&
+    buildTodayEvents(currentSettings, nextPlanned, todayKey).length > 0
 
   useEffect(() => {
     const root = document.documentElement
@@ -231,7 +240,12 @@ export function App() {
 
       <TodayEventsBubble settings={settings} nextPlanned={nextPlanned} />
 
-      <SupportBetaBubble visible={Boolean(settings?.onboardingCompleted)} />
+      <PromoBubbles
+        loaded={Boolean(settings)}
+        existingUser={Boolean(settings?.onboardingCompleted)}
+        ready={Boolean(settings?.onboardingCompleted)}
+        blocked={todayEventsPending}
+      />
 
       {settings && !settings.onboardingCompleted && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 overflow-y-auto">

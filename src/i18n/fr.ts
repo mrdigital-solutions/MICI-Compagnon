@@ -13,6 +13,7 @@ export const fr = {
   'app.name': 'MICI Compagnon',
   'app.title': 'MICI Compagnon — Suivi & Biothérapie',
   'app.tagline': 'Bien-être & traitement',
+  'app.slogan': 'Créée par un patient, pour les patients.',
   'app.loading': 'Chargement...',
 
   // Mots communs
@@ -320,6 +321,17 @@ export const fr = {
   'supportBubble.button': 'Soutenir sur Ko-fi',
   'supportBubble.later': 'Plus tard',
   'supportBubble.never': 'Ne plus afficher ce message',
+  'supportBubble.textMoment':
+    "Content que l'appli vous serve ! Elle est gratuite, sans pub, et vos données restent sur votre téléphone. Un petit café aide à payer l'hébergement et mon temps. En remerciement, chaque soutien sur Ko-fi recevra **l'accès à vie offert par e-mail** à la sortie !",
+
+  // Bulle d'avis
+  'feedbackBubble.title': 'Votre avis nous intéresse',
+  'feedbackBubble.subtitle': 'Une minute, sur Messenger',
+  'feedbackBubble.text':
+    "Vous utilisez l'application depuis un moment : qu'en pensez-vous ? Ce qui vous plaît, ce qui manque, ce qui ne marche pas… un petit mot m'aide à l'améliorer pour tout le monde. Merci de ne pas y mettre d'informations médicales personnelles.",
+  'feedbackBubble.button': 'Donner mon avis',
+  'feedbackBubble.later': 'Plus tard',
+  'feedbackBubble.never': 'Ne plus afficher ce message',
 
   // Installation
   'install.bannerTitle': "Installer MICI Compagnon sur votre écran d'accueil",

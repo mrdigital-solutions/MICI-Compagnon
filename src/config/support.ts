@@ -14,7 +14,7 @@ export interface TreatmentPreset {
   isOral?: boolean
 }
 
-export const APP_VERSION = '1.6.0'
+export const APP_VERSION = '1.6.1'
 
 export const COPYRIGHT = '© 2026 MR Digital Solutions'
 

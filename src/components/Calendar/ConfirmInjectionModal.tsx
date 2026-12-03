@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n'
 import { displayTreatment } from '../../i18n/dataLabels'
 import { SaveError } from '../Common/SaveError'
 import type { InjectionRecord, InjectionSite, InjectionZonePreference } from '../../types'
+import { signalUsefulMoment } from '../../utils/bubbleSchedule'
 import { getTodayKey } from '../../utils/dateUtils'
 import { isOralTreatment } from '../../utils/treatment'
 import { InjectionSiteSelector } from './InjectionSiteSelector'
@@ -55,6 +56,7 @@ export function ConfirmInjectionModal({
           notes,
         }),
       )
+      signalUsefulMoment()
       onClose()
     } catch (err) {
       setSaveError(describeSaveError(err))

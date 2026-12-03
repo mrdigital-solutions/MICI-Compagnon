@@ -6,9 +6,8 @@ import { t, useI18n } from '../../i18n'
 import { displayTreatment } from '../../i18n/dataLabels'
 import type { AppSettings, InjectionRecord } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
+import { markSeenToday, wasSeenToday } from '../../utils/todayEventsSeen'
 import { isOralTreatment } from '../../utils/treatment'
-
-const SEEN_KEY = 'mici_today_events_seen'
 
 interface TodayEvent {
   id: string
@@ -20,22 +19,6 @@ interface TodayEvent {
 interface TodayEventsBubbleProps {
   settings?: AppSettings
   nextPlanned?: InjectionRecord
-}
-
-function wasSeenToday(today: string): boolean {
-  try {
-    return localStorage.getItem(SEEN_KEY) === today
-  } catch {
-    return false
-  }
-}
-
-function markSeen(today: string): void {
-  try {
-    localStorage.setItem(SEEN_KEY, today)
-  } catch {
-    // Stockage indisponible : la bulle réapparaîtra à la prochaine ouverture
-  }
 }
 
 export function buildTodayEvents(
@@ -100,7 +83,7 @@ export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubblePr
   if (events.length === 0) return null
 
   function close() {
-    markSeen(today)
+    markSeenToday(today)
     setDismissed(true)
   }
 

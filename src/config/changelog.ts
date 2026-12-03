@@ -9,16 +9,24 @@ export interface Release {
 export const CHANGELOG: Record<Language, Release[]> = {
   fr: [
     {
+      version: '1.6.1 — 3 déc.',
+      items: [
+        'Une petite bulle vous demande votre avis sur l’application, une seule fois, avec au plus une relance deux semaines plus tard. Un mot, même court, m’aide à l’améliorer.',
+        'La bulle de soutien est plus discrète : elle n’apparaît plus à chaque ouverture, seulement après quelques semaines d’usage ou après un moment utile (rapport exporté, injection notée), et jamais le même jour que la bulle d’avis.',
+        'Compteurs anonymes sur les boutons d’avis et de soutien, sans aucune donnée personnelle, pour savoir si ces messages servent.',
+      ],
+    },
+    {
       version: '1.6 — 23 nov.',
       items: [
         'L’application existe maintenant en anglais (« IBD Companion »). Choisissez Français ou English avec les drapeaux, à la première ouverture ou tout en haut des Paramètres. Le rapport PDF, les notifications et le rappel d’agenda suivent la langue choisie.',
         'Carte Urgence : le message d’accès aux toilettes peut être montré en français ou en anglais, pratique en voyage, sans changer la langue de l’application.',
+        'Paramètres : nouveau bouton « Donner mon avis ou une idée » qui ouvre une conversation Messenger avec la page MICI Compagnon, pour nous écrire une suggestion, un souci ou une question.',
       ],
     },
     {
       version: '1.5 — 20 nov.',
       items: [
-        'Paramètres : nouveau bouton « Donner mon avis ou une idée » qui ouvre une conversation Messenger avec la page MICI Compagnon, pour nous écrire une suggestion, un souci ou une question.',
         'Notes & questions (onglet Journal) : une liste « Questions pour mon médecin » à cocher une fois posées, un bloc-notes libre, et toutes les notes du journal retrouvables avec une recherche.',
         'Rapport Médecin : vos questions à poser apparaissent en tête du rapport. Les notes du journal peuvent y être ajoutées si vous le souhaitez.',
         'Conseils « Pour vous » : selon votre situation (injection demain, fièvre, selles liquides, stock bas, RDV proche, vaccin grippe…).',
@@ -80,16 +88,24 @@ export const CHANGELOG: Record<Language, Release[]> = {
   ],
   en: [
     {
+      version: '1.6.1 — Dec 3',
+      items: [
+        'A small bubble asks for your feedback on the app, once, with at most one reminder two weeks later. A short note, even a few words, helps me improve it.',
+        'The support bubble is more discreet: it no longer shows on every launch, only after a few weeks of use or after a useful moment (report exported, injection logged), and never on the same day as the feedback bubble.',
+        'Anonymous counters on the feedback and support buttons, with no personal data at all, to know whether these messages are useful.',
+      ],
+    },
+    {
       version: '1.6 — Nov 23',
       items: [
         'The app is now available in English (“IBD Companion”). Choose Français or English with the flags, on first launch or at the very top of Settings. The PDF report, notifications and calendar reminder follow the chosen language.',
         'Emergency card: the toilet access message can be shown in French or English, handy when travelling, without changing the app language.',
+        'Settings: new “Share feedback or an idea” button that opens a Messenger conversation with our page, to send us a suggestion, a problem or a question.',
       ],
     },
     {
       version: '1.5 — Nov 20',
       items: [
-        'Settings: new “Share feedback or an idea” button that opens a Messenger conversation with our page, to send us a suggestion, a problem or a question.',
         'Notes & questions (Journal tab): a “Questions for my doctor” list to check off once asked, a free notepad, and all your journal notes, easy to find with a search.',
         'Doctor’s report: your open questions appear at the top of the report. Journal notes can be added if you wish.',
         '“For you” tips based on your situation (injection tomorrow, fever, liquid stools, low stock, upcoming appointment, flu vaccine…).',

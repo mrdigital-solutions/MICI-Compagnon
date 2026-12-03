@@ -86,8 +86,11 @@ export function SetupScheduleModal({
   return (
     <div className="rounded-3xl bg-[#FFFCF8]/90 dark:bg-slate-900 border border-amber-200/60 dark:border-slate-800 p-5 shadow-sm">
       {firstLaunch && (
-        <div className="mb-4">
+        <div className="mb-4 space-y-3">
           <LanguageSwitcher />
+          <p className="text-center text-xs font-semibold text-teal-700 dark:text-teal-300">
+            {t('app.slogan')}
+          </p>
         </div>
       )}
       <div className="flex items-center gap-3 mb-4">

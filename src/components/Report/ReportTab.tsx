@@ -28,6 +28,7 @@ import {
 import { DEFAULT_SETTINGS, db, getSiteLabel } from '../../db/database'
 import { formatNumber, useI18n } from '../../i18n'
 import { displayFood, displayShiftReason, displayTag } from '../../i18n/dataLabels'
+import { signalUsefulMoment } from '../../utils/bubbleSchedule'
 import { formatDate, formatShortDate, toDateKey } from '../../utils/dateUtils'
 import { HBI_LEVEL_STYLES, getHbiLevel } from '../../utils/hbi'
 import {
@@ -141,7 +142,7 @@ export function ReportTab() {
             <button
               type="button"
               onClick={() => {
-                void exportReportToPdf(report)
+                void exportReportToPdf(report).then(signalUsefulMoment)
               }}
               className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50"
             >

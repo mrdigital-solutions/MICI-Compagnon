@@ -11,6 +11,7 @@ export const en: Dictionary = {
   'app.name': 'IBD Companion',
   'app.title': 'IBD Companion — Tracking & Biologics',
   'app.tagline': 'Wellbeing & treatment',
+  'app.slogan': 'Created by a patient, for patients.',
   'app.loading': 'Loading...',
 
   // Mots communs
@@ -312,6 +313,17 @@ export const en: Dictionary = {
   'supportBubble.button': 'Support on Ko-fi',
   'supportBubble.later': 'Later',
   'supportBubble.never': "Don't show this again",
+  'supportBubble.textMoment':
+    'Glad the app is useful to you! It is free, ad-free, and your data stays on your phone. A small coffee helps pay for hosting and my time. As a thank-you, everyone who supports us on Ko-fi will receive **free lifetime access by email** at launch!',
+
+  // Bulle d'avis
+  'feedbackBubble.title': 'We would love your feedback',
+  'feedbackBubble.subtitle': 'One minute, on Messenger',
+  'feedbackBubble.text':
+    'You have been using the app for a while: what do you think? What you like, what is missing, what does not work… a short note helps me improve it for everyone. Please do not include personal medical information.',
+  'feedbackBubble.button': 'Share my feedback',
+  'feedbackBubble.later': 'Later',
+  'feedbackBubble.never': "Don't show this again",
 
   // Installation
   'install.bannerTitle': 'Install IBD Companion on your home screen',

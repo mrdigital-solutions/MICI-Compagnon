@@ -22,6 +22,7 @@ import {
   type LabMarkerMeta,
 } from './labParser'
 import { isOralTreatment } from './treatment'
+import { isNativeApp, saveBlob } from './native'
 
 export interface PeakDayInfo {
   date: string
@@ -681,5 +682,11 @@ export async function exportReportToPdf(report: MedicalReportSummary): Promise<v
     doc.text(`${t('app.name')} · ${COPYRIGHT}`, 105, 291, { align: 'center' })
   }
 
-  doc.save(t('reportText.pdfFileName', { start: report.startDate, end: report.endDate }))
+  const fileName = t('reportText.pdfFileName', { start: report.startDate, end: report.endDate })
+  if (isNativeApp()) {
+    // Android : enregistré dans Téléchargements puis ouvert
+    await saveBlob(doc.output('blob'), fileName, true)
+    return
+  }
+  doc.save(fileName)
 }

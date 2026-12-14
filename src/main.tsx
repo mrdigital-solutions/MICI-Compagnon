@@ -9,7 +9,9 @@ import '@fontsource/plus-jakarta-sans/latin-800.css'
 import './index.css'
 import App from './App.tsx'
 import { initPwaInstallListener } from './utils/pwaInstall'
+import { countOpening } from './utils/usageCount'
 
+countOpening()   // compteur anonyme, sans identifiant : à faire avant toute écriture dans le stockage local
 initPwaInstallListener()
 
 if ('serviceWorker' in navigator) {

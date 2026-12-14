@@ -3,8 +3,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+// `--mode android` : interface embarquée dans l'APK Google Play (dossier android/),
+// sans service worker (l'appli Android sert déjà les fichiers hors connexion).
+export default defineConfig(({ mode }) => ({
   base: './',
+  build: mode === 'android' ? { outDir: 'dist-android', emptyOutDir: true } : undefined,
   server: {
     port: 5175,
   },
@@ -16,6 +19,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      disable: mode === 'android',
       registerType: 'autoUpdate',
       includeAssets: ['logo-round.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
@@ -76,4 +80,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

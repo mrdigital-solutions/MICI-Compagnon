@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">IBD Companion</string>
+    <string name="channel_reminders">Treatment reminders</string>
+    <string name="saved_downloads">Saved to Downloads</string>
+    <string name="no_app_to_open">File saved to Downloads (no app to open it)</string>
+</resources>

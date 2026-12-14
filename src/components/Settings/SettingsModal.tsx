@@ -2,11 +2,13 @@ import {
   Bell,
   BellOff,
   Coffee,
+  Crown,
   Lock,
   Download,
   ExternalLink,
   MessageCircle,
   RefreshCw,
+  ShieldAlert,
   Smartphone,
   Trash2,
   Upload,
@@ -19,6 +21,9 @@ import {
   DONATION_URL,
   FEEDBACK_URL,
 } from '../../config/support'
+import { saveBlob } from '../../utils/native'
+import { donationsAllowed, isPlayApp, PRIVACY_URL } from '../../utils/platform'
+import { openPaywall, premiumEnabled, usePremium } from '../../utils/premium'
 import { CHANGELOG } from '../../config/changelog'
 import {
   BackupFormatError,
@@ -43,6 +48,7 @@ import { trackEvent } from '../../utils/analytics'
 import { formatDate, getTodayKey, toDateKey } from '../../utils/dateUtils'
 import { isOralTreatment, isPresetTreatment } from '../../utils/treatment'
 import {
+  getNotificationPermission,
   isNotificationSupported,
   requestNotificationPermission,
 } from '../../utils/notifications'
@@ -65,6 +71,7 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ settings, onClose }: SettingsModalProps) {
+  const premium = usePremium()
   const { language, t } = useI18n()
   const [treatmentName, setTreatmentName] = useState(settings.treatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(
@@ -99,9 +106,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   )
   const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null)
   const [importing, setImporting] = useState(false)
-  const [notifStatus, setNotifStatus] = useState<string>(
-    isNotificationSupported() ? Notification.permission : 'unsupported',
-  )
+  const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermission())
   const [showReschedule, setShowReschedule] = useState(false)
   const [showChangelog, setShowChangelog] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -116,7 +121,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   // Re-read the permission when the user comes back from the browser/phone settings.
   useEffect(() => {
     if (!isNotificationSupported()) return
-    const refresh = () => setNotifStatus(Notification.permission)
+    const refresh = () => setNotifStatus(getNotificationPermission())
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     return () => {
@@ -176,12 +181,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   async function handleExportJson() {
     const json = await exportAllDataToJson()
     const blob = new Blob([json], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = t('settings.backup.fileName', { date: getTodayKey() })
-    a.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+    await saveBlob(blob, t('settings.backup.fileName', { date: getTodayKey() }))
   }
 
   /** Étape 1 : lecture et vérification du fichier, sans rien modifier. */
@@ -288,6 +288,31 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
           ) : (
             <>
               <LanguageSwitcher />
+
+              {premiumEnabled() && (
+                <button
+                  type="button"
+                  onClick={() => openPaywall('settings')}
+                  className="w-full flex items-center gap-3 p-3.5 rounded-2xl text-left border border-amber-300/60 dark:border-amber-700/40 bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-amber-950/25 dark:to-slate-900"
+                >
+                  <div className="p-2 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shrink-0">
+                    <Crown className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">{t('premium.title')}</p>
+                    <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                      {premium ? t('premium.active') : t('premium.settingsText')}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-[10px] font-bold px-2 py-1 rounded-full ${
+                      premium ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-400 text-amber-950'
+                    }`}
+                  >
+                    {premium ? t('premium.settingsActive') : t('premium.discover')}
+                  </span>
+                </button>
+              )}
 
               {/* Treatment & cycle (grouped cleanly at the top) */}
               <div className="space-y-3">
@@ -462,7 +487,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   />
                 </label>
                 <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  {t('settings.remindersHelp')}
+                  {t(isPlayApp() ? 'settings.remindersHelpApp' : 'settings.remindersHelp')}
                 </p>
 
                 {notifStatus === 'granted' ? (
@@ -474,22 +499,28 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   <div className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5 text-xs text-amber-800 dark:text-amber-200">
                     <p className="flex items-center gap-2 font-semibold">
                       <BellOff className="w-4 h-4 shrink-0" />
-                      {t('settings.notif.denied')}
+                      {t(isPlayApp() ? 'settings.notif.deniedApp' : 'settings.notif.denied')}
                     </p>
                     <p className="leading-relaxed">
                       {t('settings.notif.deniedIntro')}
                     </p>
-                    <ul className="list-disc pl-4 space-y-1 leading-relaxed">
-                      <li>
-                        <RichText text={t('settings.notif.deniedBrowser')} />
-                      </li>
-                      <li>
+                    {isPlayApp() ? (
+                      <p className="leading-relaxed">
                         <RichText text={t('settings.notif.deniedAndroid')} />
-                      </li>
-                      <li>
-                        <RichText text={t('settings.notif.deniedIphone')} />
-                      </li>
-                    </ul>
+                      </p>
+                    ) : (
+                      <ul className="list-disc pl-4 space-y-1 leading-relaxed">
+                        <li>
+                          <RichText text={t('settings.notif.deniedBrowser')} />
+                        </li>
+                        <li>
+                          <RichText text={t('settings.notif.deniedAndroid')} />
+                        </li>
+                        <li>
+                          <RichText text={t('settings.notif.deniedIphone')} />
+                        </li>
+                      </ul>
+                    )}
                     <p className="leading-relaxed">{t('settings.notif.deniedOutro')}</p>
                   </div>
                 ) : notifStatus === 'unsupported' ? (
@@ -617,17 +648,19 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 </div>
               )}
 
-              {/* Force PWA cache refresh (preserves IndexedDB data) */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                <button
-                  type="button"
-                  onClick={handleForceAppUpdate}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 transition-colors"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  {t('settings.forceUpdate')}
-                </button>
-              </div>
+              {/* Force PWA cache refresh (preserves IndexedDB data) — inutile dans l'appli Google Play */}
+              {!isPlayApp() && (
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
+                  <button
+                    type="button"
+                    onClick={handleForceAppUpdate}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 transition-colors"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    {t('settings.forceUpdate')}
+                  </button>
+                </div>
+              )}
 
               {/* Reset local data */}
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -668,6 +701,26 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 </p>
                 <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                   {t('settings.privacy.text')}
+                </p>
+                <a
+                  href={PRIVACY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:underline"
+                >
+                  {t('settings.privacy.link')}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              {/* Avertissement médical */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  {t('settings.medical.title')}
+                </p>
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  {t('settings.medical.text')}
                 </p>
               </div>
 
@@ -728,35 +781,37 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 </div>
               </div>
 
-              {/* Support / Donation card */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-slate-800/80 dark:to-slate-800 border border-amber-200/60 dark:border-slate-700 p-4 space-y-2.5">
-                  <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
-                    <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <p className="text-xs font-bold">{t('settings.support.title')}</p>
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    {t('settings.support.text')}
-                  </p>
-                  {DONATION_URL ? (
-                    <a
-                      href={DONATION_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => trackEvent('settings-support-click', 'Paramètres : soutien')}
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
-                    >
-                      <Coffee className="w-4 h-4" />
-                      {t('settings.support.button')}
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  ) : (
-                    <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
-                      {t('settings.support.missing')}
+              {/* Support / Donation card (absente de la version Google Play) */}
+              {donationsAllowed() && (
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-slate-800/80 dark:to-slate-800 border border-amber-200/60 dark:border-slate-700 p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                      <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <p className="text-xs font-bold">{t('settings.support.title')}</p>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      {t('settings.support.text')}
                     </p>
+                    {DONATION_URL ? (
+                      <a
+                        href={DONATION_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackEvent('settings-support-click', 'Paramètres : soutien')}
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
+                      >
+                        <Coffee className="w-4 h-4" />
+                        {t('settings.support.button')}
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    ) : (
+                      <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
+                        {t('settings.support.missing')}
+                      </p>
                   )}
                 </div>
               </div>
+              )}
 
               <p className="pt-2 text-center text-xs font-semibold text-teal-700 dark:text-teal-300">
                 {t('app.slogan')}

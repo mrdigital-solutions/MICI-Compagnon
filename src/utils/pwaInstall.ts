@@ -1,3 +1,5 @@
+import { isPlayApp } from './platform'
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
@@ -43,6 +45,8 @@ export function canPromptPwaInstall(): boolean {
 
 export function isStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false
+  // Appli Google Play : déjà installée, aucune invitation à installer
+  if (isPlayApp()) return true
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     ('standalone' in window.navigator &&

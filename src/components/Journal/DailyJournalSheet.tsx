@@ -1,3 +1,5 @@
+import { FREE_HISTORY_DAYS, isWithinFreeHistory, usePremium } from '../../utils/premium'
+import { PremiumLock } from '../Premium/PremiumLock'
 import { Check, Droplets, Flame, Gauge, Minus, Plus, Scale, Thermometer, Utensils, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { db, upsertDailyEntry } from '../../db/database'
@@ -52,7 +54,26 @@ const STOOL_CONSISTENCIES: StoolConsistency[] = ['normale', 'molle', 'liquide', 
 const MOOD_OPTIONS: MoodLevel[] = ['serein', 'moyen', 'anxieux', 'difficile']
 const SLEEP_OPTIONS: SleepQuality[] = ['bon', 'moyen', 'mauvais']
 
-export function DailyJournalForm({
+/**
+ * Journée du journal. Sans Premium, seules les {FREE_HISTORY_DAYS} dernières journées s'affichent :
+ * les plus anciennes restent enregistrées (et sauvegardées), simplement masquées.
+ */
+export function DailyJournalForm(props: DailyJournalFormProps) {
+  const { t } = useI18n()
+  const premium = usePremium()
+  if (!premium && !isWithinFreeHistory(props.dateKey)) {
+    return (
+      <PremiumLock
+        feature="history"
+        compact
+        text={t('premium.lockedHistory', { days: FREE_HISTORY_DAYS })}
+      />
+    )
+  }
+  return <DailyJournalFormInner {...props} />
+}
+
+function DailyJournalFormInner({
   dateKey,
   onSaved,
   onClose,

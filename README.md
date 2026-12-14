@@ -21,9 +21,10 @@ traitement, journal des symptômes, bilans biologiques et rapport à présenter 
 
 ## Confidentialité
 
-Toutes les données restent sur l'appareil (IndexedDB). Il n'y a ni compte ni serveur. La
-seule requête externe est une mesure d'audience anonyme (GoatCounter, sans cookie) qui ne
-reçoit aucune donnée de santé. La sauvegarde JSON (Paramètres) contient les données en clair :
+Toutes les données restent sur l'appareil (IndexedDB). Il n'y a ni compte ni serveur. Les
+seules requêtes externes sont une mesure d'audience anonyme (GoatCounter, sans cookie) et un
+compteur sans identifiant (« +1 » par jour vers mici-stats, voir src/utils/usageCount.ts) ; aucune
+donnée de santé n'est transmise. La sauvegarde JSON (Paramètres) contient les données en clair :
 elle doit être conservée en lieu sûr.
 
 ## Développement

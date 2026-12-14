@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="72%">
+      <stop offset="0" stop-color="#1C6E84"/>
+      <stop offset="0.45" stop-color="#12445A"/>
+      <stop offset="1" stop-color="#0A2433"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#5FE0E8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#5FE0E8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC15E"/>
+      <stop offset="1" stop-color="#EE7A16"/>
+    </linearGradient>
+    <linearGradient id="corps" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F9A23A"/>
+      <stop offset="1" stop-color="#D9650C"/>
+    </linearGradient>
+    <radialGradient id="tete" cx="38%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#FFD08A"/>
+      <stop offset="0.55" stop-color="#FBA235"/>
+      <stop offset="1" stop-color="#E5700F"/>
+    </radialGradient>
+    <linearGradient id="coeur" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FF6C93"/>
+      <stop offset="1" stop-color="#C9184A"/>
+    </linearGradient>
+    <filter id="ombre" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#03141E" flood-opacity="0.45"/>
+    </filter>
+    <filter id="lueur" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="250" r="215" fill="url(#halo)"/>
+
+  <!-- Dessin centré, dans la zone sûre d'Android -->
+  <g transform="translate(256 262) scale(0.9) translate(-256 -250)">
+    <g filter="url(#ombre)">
+      <!-- Personne : tête et épaules, derrière le cœur -->
+      <circle cx="256" cy="104" r="42" fill="url(#tete)"/>
+      <path d="M170 220 C170 182 204 160 256 160 C308 160 342 182 342 220 L342 280 L170 280 Z" fill="url(#corps)"/>
+
+      <!-- Les deux bras qui partent des épaules et entourent le cœur -->
+      <g fill="none" stroke-linecap="round">
+        <path d="M184 196 C126 206 92 290 128 346 C156 390 206 404 240 404" stroke="#0E3346" stroke-width="40"/>
+        <path d="M328 196 C386 206 420 290 384 346 C356 390 306 404 272 404" stroke="#0E3346" stroke-width="40"/>
+        <path d="M184 196 C126 206 92 290 128 346 C156 390 206 404 240 404" stroke="url(#orange)" stroke-width="24"/>
+        <path d="M328 196 C386 206 420 290 384 346 C356 390 306 404 272 404" stroke="url(#orange)" stroke-width="24"/>
+      </g>
+
+      <!-- Cœur tenu contre la poitrine -->
+      <path d="M256 392 C256 392 140 326 140 248 C140 208 170 186 204 186 C229 186 247 200 256 218 C265 200 283 186 308 186 C342 186 372 208 372 248 C372 326 256 392 256 392 Z"
+            fill="url(#coeur)" stroke="#0E3346" stroke-width="7"/>
+      <path d="M314 204 C340 206 354 222 356 246" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="8" stroke-linecap="round"/>
+
+      <!-- Intestins : gros intestin en cadre, intestin grêle enroulé au milieu -->
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M206 330 L206 262 Q206 242 226 242 L286 242 Q306 242 306 262 L306 314 Q306 332 288 336 Q268 340 262 354"
+              stroke="#A5123A" stroke-opacity="0.6" stroke-width="26"/>
+        <path d="M206 330 L206 262 Q206 242 226 242 L286 242 Q306 242 306 262 L306 314 Q306 332 288 336 Q268 340 262 354"
+              stroke="#FFC9D6" stroke-width="16"/>
+        <path d="M232 270 C244 258 258 282 270 270 C282 258 292 280 280 290 C266 300 244 284 234 296 C224 308 244 320 258 312 C270 305 282 312 278 322"
+              stroke="#A5123A" stroke-opacity="0.5" stroke-width="15"/>
+        <path d="M232 270 C244 258 258 282 270 270 C282 258 292 280 280 290 C266 300 244 284 234 296 C224 308 244 320 258 312 C270 305 282 312 278 322"
+              stroke="#FF9DB6" stroke-width="9"/>
+      </g>
+
+      <!-- Mains réunies sous le cœur -->
+      <circle cx="242" cy="404" r="16" fill="#FBA235" stroke="#0E3346" stroke-width="6"/>
+      <circle cx="270" cy="404" r="16" fill="#F59324" stroke="#0E3346" stroke-width="6"/>
+    </g>
+
+    <!-- Croix médicale lumineuse -->
+    <g filter="url(#lueur)" fill="#7FE6FF">
+      <rect x="388" y="112" width="18" height="56" rx="5"/>
+      <rect x="369" y="131" width="56" height="18" rx="5"/>
+    </g>
+  </g>
+</svg>

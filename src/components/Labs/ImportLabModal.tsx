@@ -13,6 +13,7 @@ import { db } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
 import { useI18n } from '../../i18n'
 import { SaveError } from '../Common/SaveError'
+import { usePremium } from '../../utils/premium'
 import type { PatientSex } from '../../types'
 import { formatDate, getTodayKey } from '../../utils/dateUtils'
 import {
@@ -33,8 +34,9 @@ interface ImportLabModalProps {
 
 export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabModalProps) {
   const { language, t, tn } = useI18n()
+  const premium = usePremium()
   const [mode, setMode] = useState<'pdf' | 'text' | 'manual'>(
-    initialMode === 'manual' ? 'manual' : 'pdf',
+    initialMode === 'manual' || !premium ? 'manual' : 'pdf',
   )
   const [rawText, setRawText] = useState('')
   const [parsing, setParsing] = useState(false)
@@ -231,7 +233,8 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto flex-1">
-          {/* 3-way mode switcher */}
+          {/* 3-way mode switcher (lecture automatique PDF / texte : Premium) */}
+          {premium && (
           <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
             <button
               type="button"
@@ -267,6 +270,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
               {t('import.modeManual')}
             </button>
           </div>
+          )}
 
           {language !== 'fr' && mode !== 'manual' && (
             <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">

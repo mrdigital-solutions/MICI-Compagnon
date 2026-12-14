@@ -113,6 +113,43 @@ export interface VaccinationRecord {
   notes?: string
 }
 
+/** Examen ou rendez-vous médical (Premium) */
+export type AppointmentKind =
+  | 'gastro'
+  | 'medecin'
+  | 'coloscopie'
+  | 'irm'
+  | 'scanner'
+  | 'echo'
+  | 'prise_de_sang'
+  | 'calprotectine'
+  | 'autre'
+
+export const APPOINTMENT_KINDS: AppointmentKind[] = [
+  'gastro',
+  'coloscopie',
+  'irm',
+  'prise_de_sang',
+  'calprotectine',
+  'scanner',
+  'echo',
+  'medecin',
+  'autre',
+]
+
+export interface Appointment {
+  id: string
+  kind: AppointmentKind
+  /** Précision libre (« Dr Martin », « entéro-IRM »…) */
+  label?: string
+  date: string // YYYY-MM-DD
+  time?: string // HH:MM
+  place?: string
+  notes?: string
+  /** Rappels la veille et le jour même */
+  reminder: boolean
+}
+
 // Valeurs enregistrées telles quelles dans le journal : ne pas les renommer.
 // Leur affichage est traduit par i18n/dataLabels.ts.
 export const QUICK_TAGS = [
@@ -191,6 +228,8 @@ export interface AppSettings {
   doctorQuestions?: DoctorQuestion[]
   /** Bloc-notes : notes libres */
   memoNotes?: MemoNote[]
+  /** Examens et rendez-vous (Premium) */
+  appointments?: Appointment[]
 }
 
 export type PatientSex = 'F' | 'M'

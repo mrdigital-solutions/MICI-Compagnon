@@ -3,6 +3,7 @@ import { getLanguage, t } from '../i18n'
 import { displayTreatment } from '../i18n/dataLabels'
 import type { InjectionRecord } from '../types'
 import { isOralTreatment } from './treatment'
+import { saveBlob } from './native'
 
 /** Échappe un texte selon la RFC 5545 (antislash, point-virgule, virgule, retour ligne). */
 export function escapeIcsText(text: string): string {
@@ -85,11 +86,6 @@ export function downloadInjectionIcs(
   const blob = new Blob([buildInjectionIcs(injection, treatmentName, reminderHour)], {
     type: 'text/calendar;charset=utf-8',
   })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = t('ics.fileName', { date: injection.scheduledDate })
-  a.click()
-  // Libération différée : Safari annule le téléchargement si l'URL est révoquée immédiatement
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+  // Android : enregistré puis ouvert dans l'appli d'agenda
+  void saveBlob(blob, t('ics.fileName', { date: injection.scheduledDate }), true)
 }

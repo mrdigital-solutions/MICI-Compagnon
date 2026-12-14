@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">MICI Compagnon</string>
+    <string name="channel_reminders">Rappels de traitement</string>
+    <string name="saved_downloads">Enregistré dans Téléchargements</string>
+    <string name="no_app_to_open">Fichier enregistré dans Téléchargements (aucune appli pour l\'ouvrir)</string>
+</resources>

@@ -20,7 +20,9 @@ import { displayTreatment } from './i18n/dataLabels'
 import type { AppTab } from './types'
 import { getTodayKey } from './utils/dateUtils'
 import { triggerLocalReminderIfNeeded } from './utils/notifications'
-import { wasSeenToday } from './utils/todayEventsSeen'
+import { usePremium } from './utils/premium'
+import { PremiumSheet } from './components/Premium/PremiumSheet'
+import { TODAY_SEEN_EVENT, wasSeenToday } from './utils/todayEventsSeen'
 
 // Onglets chargés à la demande : ils embarquent la librairie de graphiques (recharts)
 const LabsTab = lazy(() =>
@@ -37,6 +39,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [emergencyOpen, setEmergencyOpen] = useState(false)
   const [breathingOpen, setBreathingOpen] = useState(false)
+  const premium = usePremium()
   const settings = useLiveQuery(() => db.settings.get('default'), [])
   const nextPlanned = useLiveQuery(
     () => db.injections.where('status').equals('planned').sortBy('scheduledDate').then((r) => r[0]),
@@ -53,6 +56,14 @@ export function App() {
   }, [settings])
 
   const currentSettings = settings ?? DEFAULT_SETTINGS
+
+  // Fenêtre « Aujourd'hui » fermée : nouveau rendu pour laisser passer les bulles suivantes
+  const [, setTodaySeenTick] = useState(0)
+  useEffect(() => {
+    const onSeen = () => setTodaySeenTick((n) => n + 1)
+    window.addEventListener(TODAY_SEEN_EVENT, onSeen)
+    return () => window.removeEventListener(TODAY_SEEN_EVENT, onSeen)
+  }, [])
 
   // La fenêtre « Aujourd'hui » (injection, rendez-vous…) passe avant les bulles d'avis et de soutien
   const todayKey = getTodayKey()
@@ -71,14 +82,16 @@ export function App() {
   }, [currentSettings.theme])
 
   useEffect(() => {
-    if (!settings || !nextPlanned) return
-    void triggerLocalReminderIfNeeded(nextPlanned, settings)
+    if (!settings) return
+    // Rappels des examens et rendez-vous : fonction Premium
+    void triggerLocalReminderIfNeeded(nextPlanned, settings, new Date(), premium)
+    if (!nextPlanned) return
     // Re-vérifie chaque minute pour déclencher le rappel à l'heure choisie si l'app reste ouverte
     const timer = window.setInterval(() => {
-      void triggerLocalReminderIfNeeded(nextPlanned, settings)
+      void triggerLocalReminderIfNeeded(nextPlanned, settings, new Date(), premium)
     }, 60_000)
     return () => window.clearInterval(timer)
-  }, [settings, nextPlanned])
+  }, [settings, nextPlanned, premium])
 
   async function toggleTheme() {
     const nextTheme = currentSettings.theme === 'dark' ? 'light' : 'dark'
@@ -237,6 +250,8 @@ export function App() {
       {breathingOpen && (
         <BreathingModal onClose={() => setBreathingOpen(false)} />
       )}
+
+      <PremiumSheet />
 
       <TodayEventsBubble settings={settings} nextPlanned={nextPlanned} />
 

@@ -17,6 +17,9 @@ import { useI18n } from '../../i18n'
 import type { DoctorQuestion, MemoNote } from '../../types'
 import { formatDate, formatShortDate, getTodayKey, toDateKey } from '../../utils/dateUtils'
 import { newId } from '../../utils/id'
+import { usePremium } from '../../utils/premium'
+import { PremiumLock } from '../Premium/PremiumLock'
+import { NotesPreview } from '../Premium/PremiumPreviews'
 
 interface NotesPanelProps {
   /** Ouvre une journée du journal */
@@ -36,7 +39,78 @@ function matches(text: string, query: string): boolean {
   return normalize(text).includes(normalize(query))
 }
 
-export function NotesPanel({ onOpenDay }: NotesPanelProps) {
+/** Notes & questions (Premium). Sans Premium, les notes déjà écrites restent lisibles et supprimables. */
+export function NotesPanel(props: NotesPanelProps) {
+  const premium = usePremium()
+  if (!premium) return <LockedNotes />
+  return <NotesPanelInner {...props} />
+}
+
+function LockedNotes() {
+  const { t } = useI18n()
+  const settings = useLiveQuery(() => db.settings.get('default'), [])
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const questions = settings?.doctorQuestions ?? []
+  const memos = settings?.memoNotes ?? []
+  const existing = [
+    ...questions.map((x) => ({ id: x.id, text: x.text, kind: 'question' as const })),
+    ...memos.map((x) => ({ id: x.id, text: x.text, kind: 'memo' as const })),
+  ]
+
+  function remove(id: string, kind: 'question' | 'memo') {
+    setConfirmId(null)
+    void quickWrite(() =>
+      kind === 'question'
+        ? db.settings.update('default', { doctorQuestions: questions.filter((x) => x.id !== id) })
+        : db.settings.update('default', { memoNotes: memos.filter((x) => x.id !== id) }),
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <PremiumLock feature="notes" preview={<NotesPreview />} />
+      {existing.length > 0 && (
+        <div className={card}>
+          <p className="text-sm font-extrabold text-slate-900 dark:text-white">{t('notes.lockedExisting')}</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('notes.lockedExistingHelp')}</p>
+          <ul className="space-y-2">
+            {existing.map((item) => (
+              <li key={item.id} className="flex items-start gap-2 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                {item.kind === 'question' ? (
+                  <MessageCircleQuestion className="w-4 h-4 mt-0.5 text-teal-600 shrink-0" />
+                ) : (
+                  <NotebookPen className="w-4 h-4 mt-0.5 text-amber-600 shrink-0" />
+                )}
+                <p className="flex-1 text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">{item.text}</p>
+                {confirmId === item.id ? (
+                  <button
+                    type="button"
+                    onClick={() => remove(item.id, item.kind)}
+                    aria-label={t('notes.deleteConfirmLabel')}
+                    className="shrink-0 px-2 py-1 rounded-lg bg-rose-500 text-white text-[11px] font-bold"
+                  >
+                    {t('notes.deleteConfirm')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmId(item.id)}
+                    aria-label={t('notes.delete')}
+                    className="shrink-0 p-1 rounded-lg text-slate-400 hover:text-rose-600"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NotesPanelInner({ onOpenDay }: NotesPanelProps) {
   const { t } = useI18n()
   const settings = useLiveQuery(() => db.settings.get('default'), [])
   const journalNotes = useLiveQuery(

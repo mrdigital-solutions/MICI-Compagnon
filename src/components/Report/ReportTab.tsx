@@ -29,6 +29,8 @@ import { DEFAULT_SETTINGS, db, getSiteLabel } from '../../db/database'
 import { formatNumber, useI18n } from '../../i18n'
 import { displayFood, displayShiftReason, displayTag } from '../../i18n/dataLabels'
 import { signalUsefulMoment } from '../../utils/bubbleSchedule'
+import { openPaywall, usePremium } from '../../utils/premium'
+import { PremiumBadge } from '../Premium/PremiumLock'
 import { formatDate, formatShortDate, toDateKey } from '../../utils/dateUtils'
 import { HBI_LEVEL_STYLES, getHbiLevel } from '../../utils/hbi'
 import {
@@ -55,6 +57,7 @@ export function ReportTab() {
   const [copied, setCopied] = useState(false)
   const [includeQuestions, setIncludeQuestions] = useState(true)
   const [includeNotes, setIncludeNotes] = useState(false)
+  const premium = usePremium()
 
   const settings = useLiveQuery(() => db.settings.get('default'), [])
   const injections = useLiveQuery(() => db.injections.toArray(), [])
@@ -70,11 +73,16 @@ export function ReportTab() {
       const b = getMonthBounds(-1)
       return { startDate: b.start, endDate: b.end }
     }
+    if (!premium) {
+      // Premium arrêté pendant l'affichage d'une période libre : retour au mois en cours
+      const b = getMonthBounds(0)
+      return { startDate: b.start, endDate: b.end }
+    }
     return {
       startDate: customStart <= customEnd ? customStart : customEnd,
       endDate: customStart <= customEnd ? customEnd : customStart,
     }
-  }, [preset, customStart, customEnd])
+  }, [preset, customStart, customEnd, premium])
 
   const report = useMemo(() => {
     void language // textes traduits à la construction : à refaire quand la langue change
@@ -142,12 +150,17 @@ export function ReportTab() {
             <button
               type="button"
               onClick={() => {
+                if (!premium) {
+                  openPaywall('reportPdf')
+                  return
+                }
                 void exportReportToPdf(report).then(signalUsefulMoment)
               }}
               className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50"
             >
               <Download className="w-4 h-4" />
               {t('report.exportPdf')}
+              {!premium && <PremiumBadge />}
             </button>
           </div>
         </div>
@@ -162,19 +175,22 @@ export function ReportTab() {
             <button
               key={p.id}
               type="button"
-              onClick={() => setPreset(p.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              onClick={() =>
+                p.id === 'custom' && !premium ? openPaywall('history') : setPreset(p.id)
+              }
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 preset === p.id
                   ? 'bg-teal-600 text-white shadow-2xs'
                   : 'bg-slate-100/90 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
               }`}
             >
               {p.label}
+              {p.id === 'custom' && !premium && <PremiumBadge />}
             </button>
           ))}
         </div>
 
-        {preset === 'custom' && (
+        {preset === 'custom' && premium && (
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">

@@ -1,0 +1,222 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "petits-explorateurs",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--directory",
+        "G:/les-petits-explorateurs"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "selection-parfumee",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8812",
+        "--directory",
+        "G:/PROJET/selection-parfumee"
+      ],
+      "port": 8812
+    },
+    {
+      "name": "crohn-suivi",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "crohn-suivi-play",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--mode",
+        "android",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
+      "port": 5176
+    },
+    {
+      "name": "kapto-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8797",
+        "--directory",
+        "G:/video-downloader/docs"
+      ],
+      "port": 8797
+    },
+    {
+      "name": "kapto",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "G:/video-downloader/server.py"
+      ],
+      "env": {
+        "NO_BROWSER": "1",
+        "KAPTO_PORT": "8799"
+      },
+      "port": 8799
+    },
+    {
+      "name": "kapto-premium-test",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "C:/Users/mroub/AppData/Local/Temp/claude/s/783642525808/scratchpad/kapto_premium_test.py"
+      ],
+      "env": {
+        "KAPTO_PORT": "8798"
+      },
+      "port": 8798
+    },
+    {
+      "name": "garage-clients",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8821",
+        "--directory",
+        "G:/garage-clients"
+      ],
+      "port": 8821
+    },
+    {
+      "name": "garage-clients-v2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8822",
+        "--directory",
+        "G:/garage-clients-v2"
+      ],
+      "port": 8822
+    },
+    {
+      "name": "mon-college",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8831",
+        "--directory",
+        "G:/mon-college"
+      ],
+      "port": 8831
+    },
+    {
+      "name": "ape-vitrine",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8841",
+        "--directory",
+        "G:/ape_communication/site_vitrine"
+      ],
+      "port": 8841
+    },
+    {
+      "name": "mygaragepro-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8823",
+        "--directory",
+        "G:/mygaragepro-site"
+      ],
+      "port": 8823
+    },
+    {
+      "name": "mrds-vitrine",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8851",
+        "--directory",
+        "G:/mrdigitalsolutions-site"
+      ],
+      "port": 8851
+    },
+    {
+      "name": "mrds-refonte",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "G:/mrdigitalsolutions-site",
+        "run",
+        "dev"
+      ],
+      "port": 8851
+    },
+    {
+      "name": "mrds-build",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "G:/mrdigitalsolutions-site",
+        "run",
+        "preview"
+      ],
+      "port": 8853
+    },
+    {
+      "name": "mgp-refonte",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "G:/mygaragepro-site",
+        "run",
+        "dev"
+      ],
+      "port": 8861
+    },
+    {
+      "name": "aura-refonte",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "G:/aura-tv-site",
+        "run",
+        "dev"
+      ],
+      "port": 8871
+    },
+    {
+      "name": "mici-vitrine",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "G:/mici-site",
+        "run",
+        "dev"
+      ],
+      "port": 8881
+    },
+    {
+      "name": "mrds-gzip",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "G:/mrdigitalsolutions-site/outils/serveur-gzip.py",
+        "8854"
+      ],
+      "port": 8854
+    }
+  ]
+}

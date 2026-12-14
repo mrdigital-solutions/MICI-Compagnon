@@ -12,6 +12,16 @@ import {
   type BubbleTrigger,
 } from '../../utils/bubbleSchedule'
 import { trackEvent } from '../../utils/analytics'
+import { donationsAllowed, playMigrationAllowed } from '../../utils/platform'
+import {
+  loadPlayMigrationState,
+  markPlayMigrationAnswer,
+  markPlayMigrationShown,
+  savePlayMigrationState,
+  shouldShowPlayMigration,
+  type PlayMigrationAnswer,
+} from '../../utils/playMigration'
+import { PlayMigrationBubble } from './PlayMigrationBubble'
 import { FeedbackBubble } from './FeedbackBubble'
 import { SupportBetaBubble } from './SupportBetaBubble'
 
@@ -39,6 +49,7 @@ interface PromoBubblesProps {
  */
 export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubblesProps) {
   const [bubble, setBubble] = useState<{ kind: BubbleKind; variant: BubbleTrigger } | null>(null)
+  const [playBubble, setPlayBubble] = useState(false)
   const blockedRef = useRef(blocked)
   const wasBlockedRef = useRef(blocked)
 
@@ -52,12 +63,25 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
   }, [loaded, existingUser])
 
   const tryShow = useCallback((trigger: BubbleTrigger) => {
-    if (shownThisSession || blockedRef.current || wasBlockedRef.current) return
+    if (shownThisSession || blockedRef.current) return
+    const now = Date.now()
+    // L'appli Google Play passe avant tout le reste (site web, hors iPhone) : elle attend
+    // seulement que la fenêtre « aujourd'hui » soit fermée, même dès la première ouverture.
+    if (trigger === 'open' && playMigrationAllowed()) {
+      const playState = loadPlayMigrationState()
+      if (shouldShowPlayMigration(playState, now)) {
+        shownThisSession = true
+        savePlayMigrationState(markPlayMigrationShown(playState, now))
+        trackEvent('bubble-play-shown', 'Bulle Google Play : affichée')
+        setPlayBubble(true)
+        return
+      }
+    }
+    if (wasBlockedRef.current) return
     const state = loadBubbleState()
     if (!state) return
-    const now = Date.now()
     const kind = pickBubble(state, now, trigger)
-    if (!kind) return
+    if (!kind || (kind === 'donation' && !donationsAllowed())) return
     shownThisSession = true
     saveBubbleState(markShown(state, kind, now))
     trackEvent(
@@ -73,6 +97,13 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
     return () => window.clearTimeout(timer)
   }, [loaded, ready, tryShow])
 
+  // Fenêtre « aujourd'hui » refermée : la bulle Google Play peut s'afficher à son tour
+  useEffect(() => {
+    if (!loaded || !ready || blocked || !wasBlockedRef.current) return
+    const timer = window.setTimeout(() => tryShow('open'), MOMENT_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [loaded, ready, blocked, tryShow])
+
   useEffect(() => {
     if (!loaded || !ready) return
     return subscribeUsefulMoment(() => {
@@ -86,6 +117,12 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
     setBubble(null)
   }
 
+  function handlePlayAnswer(answer: PlayMigrationAnswer) {
+    savePlayMigrationState(markPlayMigrationAnswer(loadPlayMigrationState(), answer, Date.now()))
+    setPlayBubble(false)
+  }
+
+  if (playBubble) return <PlayMigrationBubble onAnswer={handlePlayAnswer} />
   if (!bubble) return null
   if (bubble.kind === 'feedback') {
     return <FeedbackBubble onAnswer={(answer) => handleAnswer('feedback', answer)} />

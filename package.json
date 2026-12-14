@@ -1,11 +1,12 @@
 {
   "name": "crohn-suivi",
   "private": true,
-  "version": "1.6.1",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:android": "tsc -b && vite build --mode android",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

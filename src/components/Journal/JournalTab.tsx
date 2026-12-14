@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { useI18n } from '../../i18n'
 import { addDays, formatDate, getTodayKey } from '../../utils/dateUtils'
 import { DailyJournalForm } from './DailyJournalSheet'
+import { FoodTriggersPanel } from './FoodTriggersPanel'
 import { NotesPanel } from './NotesPanel'
 
-type JournalView = 'day' | 'notes'
+type JournalView = 'day' | 'notes' | 'foods'
 
 export function JournalTab() {
   const { t } = useI18n()
@@ -15,18 +16,19 @@ export function JournalTab() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
         {(
           [
             { id: 'day', label: t('journal.viewDay') },
             { id: 'notes', label: t('journal.viewNotes') },
+            { id: 'foods', label: t('journal.viewFoods') },
           ] as const
         ).map((v) => (
           <button
             key={v.id}
             type="button"
             onClick={() => setView(v.id)}
-            className={`py-2 rounded-xl text-sm font-semibold transition-colors ${
+            className={`py-2 px-1 rounded-xl text-xs sm:text-sm leading-tight font-semibold transition-colors ${
               view === v.id
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                 : 'text-slate-500 dark:text-slate-400'
@@ -37,7 +39,9 @@ export function JournalTab() {
         ))}
       </div>
 
-      {view === 'notes' ? (
+      {view === 'foods' ? (
+        <FoodTriggersPanel />
+      ) : view === 'notes' ? (
         <NotesPanel
           onOpenDay={(d) => {
             setDateKey(d)

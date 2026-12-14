@@ -26,6 +26,11 @@ import {
 import { RichText } from '../Common/RichText'
 import { ImportLabModal } from './ImportLabModal'
 import { VaccinationSection } from './VaccinationSection'
+import { getNative, saveBlob } from '../../utils/native'
+import { openPaywall, usePremium } from '../../utils/premium'
+import { PremiumBadge, PremiumLock } from '../Premium/PremiumLock'
+import { LabChartPreview } from '../Premium/PremiumPreviews'
+import { AppointmentsSection } from './AppointmentsSection'
 
 function isValidLabNumber(val: unknown): val is number {
   return typeof val === 'number' && Number.isFinite(val)
@@ -35,6 +40,7 @@ export function LabsTab() {
   const { language, t } = useI18n()
   const [modalMode, setModalMode] = useState<'import' | 'manual' | null>(null)
   const [selectedMarker, setSelectedMarker] = useState<LabMarkerKey>('crp')
+  const premium = usePremium()
 
   const labResults = useLiveQuery(() => db.labResults.orderBy('date').toArray(), [])
   const patientSex = useLiveQuery(() => db.settings.get('default'), [])?.patientSex
@@ -86,6 +92,11 @@ export function LabsTab() {
   }
 
   function handleOpenStoredPdf(blob: Blob, fileName?: string) {
+    const native = getNative()
+    if (native) {
+      void saveBlob(blob.type ? blob : new Blob([blob], { type: 'application/pdf' }), fileName || 'bilan.pdf', true)
+      return
+    }
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -117,11 +128,12 @@ export function LabsTab() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setModalMode('import')}
+            onClick={() => (premium ? setModalMode('import') : openPaywall('labImport'))}
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-semibold shadow-sm shadow-teal-600/20 transition-all"
           >
             <FileUp className="w-4 h-4" />
             {t('labs.import')}
+            {!premium && <PremiumBadge />}
           </button>
           <button
             type="button"
@@ -218,7 +230,9 @@ export function LabsTab() {
           ))}
         </div>
 
-        {chartData.length > 0 ? (
+        {!premium ? (
+          <PremiumLock feature="labCharts" compact preview={<LabChartPreview />} />
+        ) : chartData.length > 0 ? (
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
@@ -361,6 +375,8 @@ export function LabsTab() {
           </div>
         )}
       </section>
+
+      <AppointmentsSection />
 
       <VaccinationSection />
 

@@ -2,6 +2,8 @@ import Dexie, { type Table } from 'dexie'
 import {
   INJECTION_SITES,
   type AppSettings,
+  type Appointment,
+  APPOINTMENT_KINDS,
   type DailyEntry,
   type InjectionRecord,
   type InjectionSite,
@@ -677,12 +679,25 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
             typeof m.updatedAt === 'string',
         )
       : undefined
+    const appointments = Array.isArray(raw.appointments)
+      ? raw.appointments
+          .filter(
+            (a): a is Appointment =>
+              isRecord(a) &&
+              typeof a.id === 'string' &&
+              typeof a.kind === 'string' &&
+              (APPOINTMENT_KINDS as string[]).includes(a.kind) &&
+              isDateKey(a.date),
+          )
+          .map((a) => ({ ...a, reminder: a.reminder !== false }))
+      : undefined
     return {
       ...DEFAULT_SETTINGS,
       ...raw,
       vaccinations,
       doctorQuestions,
       memoNotes,
+      appointments,
       priorityCardBlob: decodeBlob(raw.priorityCardBlob),
     } as AppSettings
   })

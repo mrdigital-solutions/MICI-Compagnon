@@ -30,6 +30,8 @@ export interface InjectionRecord {
   actualDate?: string // YYYY-MM-DD
   status: InjectionStatus
   site?: InjectionSite
+  /** Site du second stylo, quand la dose se fait avec 2 stylos (une prise en 2 injections) */
+  site2?: InjectionSite
   doseMg: number // 0 = dose inconnue (non affichée)
   shiftDays?: number
   shiftReason?: string
@@ -117,6 +119,12 @@ export interface VaccinationRecord {
 export type AppointmentKind =
   | 'gastro'
   | 'medecin'
+  | 'rhumato'
+  | 'dermato'
+  | 'ophtalmo'
+  | 'proctologue'
+  | 'nutritionniste'
+  | 'psychologue'
   | 'coloscopie'
   | 'irm'
   | 'scanner'
@@ -125,17 +133,32 @@ export type AppointmentKind =
   | 'calprotectine'
   | 'autre'
 
-export const APPOINTMENT_KINDS: AppointmentKind[] = [
-  'gastro',
-  'coloscopie',
-  'irm',
-  'prise_de_sang',
-  'calprotectine',
-  'scanner',
-  'echo',
-  'medecin',
-  'autre',
+/** Types proposés dans le menu, en groupes : rendez-vous (spécialistes), examens, autre. */
+export const APPOINTMENT_GROUPS: {
+  id: 'consultations' | 'exams' | 'other'
+  kinds: AppointmentKind[]
+}[] = [
+  {
+    id: 'consultations',
+    kinds: [
+      'gastro',
+      'medecin',
+      'rhumato',
+      'dermato',
+      'ophtalmo',
+      'proctologue',
+      'nutritionniste',
+      'psychologue',
+    ],
+  },
+  {
+    id: 'exams',
+    kinds: ['coloscopie', 'irm', 'prise_de_sang', 'calprotectine', 'scanner', 'echo'],
+  },
+  { id: 'other', kinds: ['autre'] },
 ]
+
+export const APPOINTMENT_KINDS: AppointmentKind[] = APPOINTMENT_GROUPS.flatMap((g) => g.kinds)
 
 export interface Appointment {
   id: string
@@ -199,6 +222,8 @@ export interface AppSettings {
   lastInjectionSite?: InjectionSite
   /** Zones utilisées pour la rotation (absent = toutes les zones) */
   injectionZones?: InjectionZonePreference
+  /** Nombre de stylos par prise (absent = 1). Avec 2, la dose se fait en 2 injections, une de chaque côté. */
+  pensPerDose?: 1 | 2
   reminderDayBefore: boolean
   reminderSameDay: boolean
   reminderHour: string

@@ -22,12 +22,13 @@ import {
   FEEDBACK_URL,
 } from '../../config/support'
 import { saveBlob } from '../../utils/native'
-import { donationsAllowed, isPlayApp, PRIVACY_URL } from '../../utils/platform'
-import { openPaywall, premiumEnabled, usePremium } from '../../utils/premium'
+import { donationsAllowed, isPlayApp, PRIVACY_URL, webDevice } from '../../utils/platform'
+import { openPaywall, premiumEnabled, usePremium, useTrialDaysLeft } from '../../utils/premium'
 import { CHANGELOG } from '../../config/changelog'
 import {
   BackupFormatError,
   applyInjectionZonesToPlanned,
+  applyPensPerDoseToPlanned,
   applyTreatmentToPlanned,
   db,
   exportAllDataToJson,
@@ -45,6 +46,7 @@ import {
   type PatientSex,
 } from '../../types'
 import { trackEvent } from '../../utils/analytics'
+import { installUpdate, startUpdate, useAppUpdate } from '../../utils/appUpdate'
 import { formatDate, getTodayKey, toDateKey } from '../../utils/dateUtils'
 import { isOralTreatment, isPresetTreatment } from '../../utils/treatment'
 import {
@@ -72,7 +74,8 @@ interface SettingsModalProps {
 
 export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   const premium = usePremium()
-  const { language, t } = useI18n()
+  const trialDays = useTrialDaysLeft()
+  const { language, t, tn } = useI18n()
   const [treatmentName, setTreatmentName] = useState(settings.treatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(
     () => !isPresetTreatment(settings.treatmentName),
@@ -104,11 +107,13 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   const [injectionZones, setInjectionZones] = useState<InjectionZonePreference>(
     settings.injectionZones ?? 'all',
   )
+  const [pensPerDose, setPensPerDose] = useState<1 | 2>(settings.pensPerDose ?? 1)
   const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null)
   const [importing, setImporting] = useState(false)
   const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermission())
   const [showReschedule, setShowReschedule] = useState(false)
   const [showChangelog, setShowChangelog] = useState(false)
+  const update = useAppUpdate()
   const [confirmReset, setConfirmReset] = useState(false)
   const [canInstall, setCanInstall] = useState(() => canPromptPwaInstall())
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -152,6 +157,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
     if (injectionZones !== (settings.injectionZones ?? 'all')) {
       // Recalcule les zones des prises prévues pour respecter le nouveau choix
       await withSaveTimeout(() => applyInjectionZonesToPlanned(injectionZones))
+    }
+    if (pensPerDose !== (settings.pensPerDose ?? 1)) {
+      // 2 stylos par prise : les prises prévues passent à une paire de sites (une injection de chaque côté)
+      await withSaveTimeout(() => applyPensPerDoseToPlanned(pensPerDose))
     }
     await withSaveTimeout(() => db.settings.update('default', {
       treatmentName: nextTreatment,
@@ -301,15 +310,25 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-slate-900 dark:text-white">{t('premium.title')}</p>
                     <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
-                      {premium ? t('premium.active') : t('premium.settingsText')}
+                      {trialDays > 0
+                        ? tn('trial.settingsLine', trialDays)
+                        : premium
+                          ? t('premium.active')
+                          : t('premium.settingsText')}
                     </p>
                   </div>
                   <span
                     className={`shrink-0 text-[10px] font-bold px-2 py-1 rounded-full ${
-                      premium ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-400 text-amber-950'
+                      premium && trialDays === 0
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-400 text-amber-950'
                     }`}
                   >
-                    {premium ? t('premium.settingsActive') : t('premium.discover')}
+                    {trialDays > 0
+                      ? t('trial.badge')
+                      : premium
+                        ? t('premium.settingsActive')
+                        : t('premium.discover')}
                   </span>
                 </button>
               )}
@@ -399,6 +418,28 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     </p>
                   </div>
                 )}
+                {!isOralTreatment(treatmentName) && (
+                  <div>
+                    <label
+                      htmlFor="settings-pens-per-dose"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
+                    >
+                      {t('settings.pensPerDose')}
+                    </label>
+                    <select
+                      id="settings-pens-per-dose"
+                      value={pensPerDose}
+                      onChange={(e) => setPensPerDose(Number(e.target.value) === 2 ? 2 : 1)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
+                    >
+                      <option value={1}>{t('settings.pensPerDose.1')}</option>
+                      <option value={2}>{t('settings.pensPerDose.2')}</option>
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {t('settings.pensPerDoseHelp')}
+                    </p>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {t('settings.stockAndAppointments')}
@@ -434,6 +475,9 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
                     />
                   </label>
+                  <p className="px-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                    {t('settings.moreAppointments')}
+                  </p>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
@@ -634,7 +678,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
               {/* Install PWA button (when not already running standalone) */}
               {!isStandalonePwa() && (
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                  {canInstall && (
+                  {canInstall && webDevice() !== 'android' && (
                     <button
                       type="button"
                       onClick={() => promptPwaInstall()}
@@ -726,6 +770,17 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
 
               {/* Changelog / Nouveautés */}
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                {update.status !== 'none' && (
+                  <button
+                    type="button"
+                    disabled={update.status === 'downloading'}
+                    onClick={update.status === 'ready' ? installUpdate : startUpdate}
+                    className="w-full flex items-center justify-between gap-2 py-2.5 px-3 mb-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-70 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>{t(`update.${update.status}.title`)}</span>
+                    {update.status !== 'downloading' && <span>{t(`update.${update.status}.button`)}</span>}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowChangelog((v) => !v)}
@@ -744,9 +799,12 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                           {t('settings.version', { version: rel.version })}
                         </p>
                         <ul className="list-disc pl-4 space-y-0.5">
-                          {rel.items.map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
+                          {rel.items
+                            .filter((item) => typeof item === 'string' || isPlayApp())
+                            .map((item) => (typeof item === 'string' ? item : item.playOnly))
+                            .map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
                         </ul>
                       </div>
                     ))}

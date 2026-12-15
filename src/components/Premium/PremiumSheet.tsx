@@ -24,6 +24,7 @@ import {
   refreshPremium,
   usePaywall,
   usePremium,
+  useTrialDaysLeft,
   yearlySavingPercent,
   type PremiumFeature,
   type PremiumOffer,
@@ -52,8 +53,10 @@ export function PremiumSheet() {
 }
 
 function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
-  const { t } = useI18n()
-  const premium = usePremium()
+  const { t, tn } = useI18n()
+  const trialDays = useTrialDaysLeft()
+  // Pendant l'essai gratuit, tout est ouvert mais rien n'est encore payé : les offres restent visibles
+  const premium = usePremium() && trialDays === 0
   const [offers, setOffers] = useState<PremiumOffer[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [selected, setSelected] = useState<string>('yearly')
@@ -153,6 +156,15 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">{t('premium.subtitle')}</p>
         </div>
+
+        {trialDays > 0 && (
+          <p
+            role="status"
+            className="mx-5 mb-3 p-2.5 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-xs font-semibold text-center"
+          >
+            {tn('trial.sheetBanner', trialDays)}
+          </p>
+        )}
 
         <ul className="px-5 space-y-2">
           {FEATURES.map(({ id, icon: Icon }) => (

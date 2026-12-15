@@ -2,6 +2,7 @@ import { HelpCircle, X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../../i18n'
+import { PLAY_STORE_URL, webDevice } from '../../utils/platform'
 import { detectInstallMethod } from '../../utils/pwaInstall'
 import { RichText } from './RichText'
 
@@ -96,12 +97,16 @@ export function InstallHelp() {
                 <RichText text={t('install.helpInApp')} />
               </Section>
 
-              <Section title="🤖 Android (Chrome)" highlight={method === 'prompt' || method === 'android'}>
-                <ol className="list-decimal pl-4 space-y-0.5">
-                  <li><RichText text={t('install.helpAndroid1')} /></li>
-                  <li><RichText text={t('install.helpAndroid2')} /></li>
-                  <li><RichText text={t('install.helpAndroid3')} /></li>
-                </ol>
+              <Section title="🤖 Android" highlight={webDevice() === 'android'}>
+                {t('install.helpAndroid')}{' '}
+                <a
+                  href={PLAY_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-teal-700 dark:text-teal-300 underline"
+                >
+                  {t('playBubble.install')}
+                </a>
               </Section>
 
               <Section title="🍏 iPhone (Safari)" highlight={method === 'ios'}>

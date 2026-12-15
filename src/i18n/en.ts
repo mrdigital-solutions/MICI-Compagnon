@@ -77,6 +77,11 @@ export const en: Dictionary = {
   'treatment.nextInjection': 'Next injection',
 
   // Première ouverture / replanification
+  'setup.import.title': 'Already using IBD Companion?',
+  'setup.import.text':
+    'Get your data back by loading your backup file, instead of entering everything again.',
+  'setup.import.button': 'Import my backup',
+  'setup.import.loading': 'Importing…',
   'setup.title': 'Set up your treatment',
   'setup.subtitle': 'Enter your treatment and your next dose to create your calendar.',
   'setup.lastSite': 'Last injection site used (to work out the rotation)',
@@ -132,11 +137,13 @@ export const en: Dictionary = {
   'calendar.dot.done': 'Injection done',
   'calendar.dot.planned': 'Injection planned',
   'calendar.dot.shifted': 'Injection rescheduled',
+  'calendar.dot.appointment': 'Test or appointment',
   'calendar.dot.entry': 'Journal entry logged',
   'calendar.legend.planned': 'Injection planned',
   'calendar.legend.done': 'Done / No pain',
   'calendar.legend.shifted': 'Rescheduled / Mild',
   'calendar.legend.flare': 'Flare / Fever',
+  'calendar.legend.appointment': 'Test / appointment',
 
   // Valider une injection / une prise
   'confirm.title.injection': 'Confirm injection',
@@ -144,6 +151,10 @@ export const en: Dictionary = {
   'confirm.date.injection': 'Actual injection date',
   'confirm.date.oral': 'Actual date taken',
   'confirm.site': 'Injection site (rotation)',
+  'confirm.recommended': 'Suggested',
+  'confirm.pairHint': 'One pen on each side of the chosen area.',
+  'site.pair.cuisse': 'Both thighs',
+  'site.pair.ventre': 'Both sides of the abdomen',
   'confirm.note': 'Note (optional)',
   'confirm.notePlaceholder': 'E.g. slight redness at the injection site...',
   'confirm.submitting': 'Saving...',
@@ -238,6 +249,13 @@ export const en: Dictionary = {
   'settings.zones': 'Preferred injection sites',
   'settings.zonesHelp': 'The suggested site for each injection rotates only among these.',
   'settings.stockAndAppointments': 'Stock & appointments',
+  'settings.moreAppointments':
+    'To add other tests or appointments (colonoscopy, MRI, other doctors…) with reminders, see the “Tests and appointments” card on the Calendar.',
+  'settings.pensPerDose': 'Pens per dose',
+  'settings.pensPerDose.1': '1 pen per dose',
+  'settings.pensPerDose.2': '2 pens per dose (one on each side)',
+  'settings.pensPerDoseHelp':
+    'With 2 pens, each dose is given as 2 injections (for example in both thighs) and your stock goes down by 2.',
   'settings.pens': 'Pens in stock',
   'settings.nextGastro': 'Next GI appointment',
   'settings.nextBloodTest': 'Blood test',
@@ -305,39 +323,74 @@ export const en: Dictionary = {
     'An idea, a suggestion, a problem or a question? Write to us: the app improves thanks to your feedback. Please mention the app version (v{version}) if something goes wrong, and do not include personal medical information in your message.',
   'settings.feedback.button': 'Share feedback or an idea',
   'settings.feedback.note': 'Opens in Messenger (a Facebook account is required).',
-  'settings.support.title': 'Support IBD Companion (free beta)',
+  'settings.support.title':
+    'Support IBD Companion',
   'settings.support.text':
-    'The test phase is 100% free, ad-free and private (data stored on your device). Everyone who supports the project during this period will get free lifetime access to the future full version.',
+    'A donation of any amount helps cover costs and improve the app. It stays ad-free, and your data stays on your device.',
   'settings.support.button': 'Support the project on Ko-fi',
   'settings.support.missing': 'Donation link to be set in src/config/support.ts.',
 
   // Bulle de soutien
   'supportBubble.title': 'Support IBD Companion',
-  'supportBubble.subtitle': 'Free beta · Free lifetime access for donors',
+  'supportBubble.subtitle':
+    'A donation, if the app helps you',
   'supportBubble.text':
-    'Your donation helps cover costs and improve the app. As a thank-you, everyone who supports us on Ko-fi will receive **free lifetime access by email** at launch!',
+    'Your donation helps cover costs and improve the app. It stays ad-free, and your data stays on your device. Thank you!',
   'supportBubble.button': 'Support on Ko-fi',
   'supportBubble.later': 'Later',
   'supportBubble.never': "Don't show this again",
-  'playBubble.title': 'IBD Companion is on Google Play',
-  'playBubble.subtitle':
-    'The official Android app · free, with Premium options',
+  'playBubble.title': 'IBD Companion is moving to Google Play',
+  'playBubble.subtitle': 'The official Android app · free, with Premium options',
   'playBubble.text':
-    "This version of the app will stop working soon: IBD Companion continues in the Google Play app, with reliable reminders even when your phone is locked. Your data does not move to the new app on its own: follow these 3 steps to transfer it before it stops.",
-  'playBubble.step1':
-    'Back up your data from this version (the file is saved in Downloads).',
+    'On Android, this version works **up to and including {date}**. After that, IBD Companion continues in the Google Play app, with reminders even when your phone is locked. Your data does not move on its own: follow these 3 steps.',
+  'playBubble.step1': 'Back up your data (the file is saved in Downloads).',
   'playBubble.save': 'Back up my data',
-  'playBubble.saved': 'Backup saved',
-  'playBubble.saveError': 'The backup could not be created. Try from Settings & Backup.',
+  'playBubble.saved': 'Backup started: check your Downloads',
+  'playBubble.saveError': 'The backup could not be created. Try again, or write to us: {email}',
   'playBubble.step2': 'Install the app from Google Play.',
   'playBubble.install': 'Install from Google Play',
-  'playBubble.step3': 'In the app, open Settings & Backup → Restore, then choose the backup file.',
+  'playBubble.step3':
+    'In the app, confirm the initial setup, then open **Settings & Backup → Restore** and choose the file. Check that everything is there before deleting the old icon.',
+  'playBubble.inApp':
+    '⚠️ You are in the Facebook / Instagram browser, which may block the backup. Open IBD Companion where you usually use it instead (icon or Chrome): that is where your data is.',
   'playBubble.donors':
-    '💛 Did you support IBD Companion with a donation? As promised, **lifetime Premium is on us**: you will receive a code by email. Nothing received? Write to us:',
+    '💛 Did you support IBD Companion with a donation? As promised, **lifetime Premium is on us**: you will receive a code by email. Nothing received, or need help? Write to us:',
   'playBubble.done': 'Done',
   'playBubble.later': 'Later',
+
+  // Mise à jour de l'appli Google Play
+  'update.available.title': 'Update available',
+  'update.available.text':
+    'A new version of IBD Companion is on Google Play. It downloads while you use the app, and your data is kept.',
+  'update.available.button': 'Update',
+  'update.downloading.title': 'Downloading',
+  'update.downloading.text': 'You can keep using the app.',
+  'update.ready.title': 'Update ready',
+  'update.ready.text': 'The app will close for a few seconds, then reopen up to date.',
+  'update.ready.button': 'Restart',
+  'update.failed.title': 'The update did not go through',
+  'update.failed.text': 'You can do it from Google Play.',
+  'update.failed.button': 'Open Google Play',
+  'update.later': 'Later',
+
+  // Fin de la version web sur Android
+  'webEnded.title': 'IBD Companion continues on Google Play',
+  'webEnded.text':
+    'The web version is no longer available on Android. **Your data is still on this phone**: back it up, then restore it in the app.',
+  'webEnded.textNew':
+    'The web version is no longer available on Android. Install the official app: it is free, with Premium options.',
+
+  // iPhone, iPad, ordinateur : rien ne change
+  'webContinues.title': 'Nothing changes for you',
+  'webContinues.apple':
+    'IBD Companion is now on Google Play, for Android only. On iPhone and iPad, there is no app yet: for now, you carry on here, **just as before**, and your data stays on your device.',
+  'webContinues.computer':
+    'IBD Companion is now on Google Play, for Android. On a computer, you carry on here, **just as before**, and your data stays on this device.',
+  'webContinues.backup':
+    'Remember to make a backup from time to time: **Settings & Backup → Back up**.',
+  'webContinues.link': 'See the Android app on Google Play',
   'supportBubble.textMoment':
-    'Glad the app is useful to you! It is free, ad-free, and your data stays on your phone. A small coffee helps pay for hosting and my time. As a thank-you, everyone who supports us on Ko-fi will receive **free lifetime access by email** at launch!',
+    'Glad the app is useful to you! It is ad-free, and your data stays on your device. A small coffee helps pay for hosting and my time. Thank you!',
 
   // Bulle d'avis
   'feedbackBubble.title': 'We would love your feedback',
@@ -358,8 +411,6 @@ export const en: Dictionary = {
   'install.inAppOther':
     'You are in the Facebook / Instagram browser, which cannot install the app. Tap **⋯** (top right), then **Open in browser**, and install it from Chrome.',
   'install.ios': 'Tap **Share** (the square with an upward arrow), then **Add to Home Screen**.',
-  'install.android':
-    'Tap the **⋮** menu (top right), then **Add to Home screen** or **Install app**.',
   'install.help': 'How do I install the app?',
   'install.helpTitle': 'Install IBD Companion',
   'install.yourPhone': 'Your phone',
@@ -368,10 +419,7 @@ export const en: Dictionary = {
   'install.helpInAppTitle': '⚠️ Link opened from Facebook or Instagram',
   'install.helpInApp':
     'The Facebook / Instagram browser cannot install the app. First tap **⋯** at the top right, then **Open in browser** (or **Open in Safari** on iPhone). Then follow the steps below.',
-  'install.helpAndroid1': 'Open the app in **Chrome**.',
-  'install.helpAndroid2': 'Tap **Install** in the banner at the top of the screen.',
-  'install.helpAndroid3':
-    'Otherwise: **⋮** menu at the top right → **Install app** or **Add to Home screen**.',
+  'install.helpAndroid': 'Install the official app:',
   'install.helpIos1': 'Open the app in **Safari**.',
   'install.helpIos2': 'Tap **Share** (the square with an upward arrow).',
   'install.helpIos3': 'Choose **Add to Home Screen**, then **Add**.',
@@ -849,6 +897,32 @@ export const en: Dictionary = {
     'This day is more than {days} days old. It is still saved on your phone: go Premium to see it again.',
   'premium.settingsText': 'PDF import, charts, PDF report, full history, foods, tests.',
   'premium.settingsActive': 'Active',
+  // Free 10-day trial (Google Play app)
+  'trial.welcome.title': 'Welcome! Enjoy everything for {days} days',
+  'trial.welcome.subtitle': 'Nothing to pay, no commitment',
+  'trial.welcome.text':
+    'You have access to the whole app for {days} days. After that, these Premium features will be blurred:',
+  'trial.welcome.after':
+    'Everything you have entered stays visible and backed up. The calendar and injection reminders, the daily journal, the emergency card, breathing and backup stay free.',
+  'trial.welcome.button': "Let's go",
+  'trial.ending.title': 'Your free trial ends soon',
+  'trial.ending.text_one':
+    '{count} day of free trial left. After that, Premium features will be blurred; your data stays visible and backed up.',
+  'trial.ending.text_other':
+    '{count} days of free trial left. After that, Premium features will be blurred; your data stays visible and backed up.',
+  'trial.ended.title': 'Your free trial has ended',
+  'trial.ended.text':
+    'Thank you for trying it! Premium features are now blurred. Everything you have entered stays visible and backed up, and you can come back to them any time with Premium.',
+  'trial.seePremium': 'See Premium',
+  'trial.later': 'Later',
+  'trial.close': 'Close',
+  'trial.badge': 'Trial',
+  'trial.settingsLine_one': 'Free trial: {count} day left, everything is unlocked.',
+  'trial.settingsLine_other': 'Free trial: {count} days left, everything is unlocked.',
+  'trial.sheetBanner_one':
+    'Free trial in progress: {count} day left. Everything is unlocked, nothing to pay for now.',
+  'trial.sheetBanner_other':
+    'Free trial in progress: {count} days left. Everything is unlocked, nothing to pay for now.',
   'premium.haveCode': 'I have a code',
   'premium.codePlaceholder': 'Code',
   'premium.codeApply': 'Apply',
@@ -885,6 +959,15 @@ export const en: Dictionary = {
   'appt.kind.prise_de_sang': 'Blood test',
   'appt.kind.calprotectine': 'Calprotectin (stool)',
   'appt.kind.autre': 'Other',
+  'appt.kind.rhumato': 'Rheumatologist',
+  'appt.kind.dermato': 'Dermatologist',
+  'appt.kind.ophtalmo': 'Ophthalmologist',
+  'appt.kind.proctologue': 'Proctologist / colorectal surgeon',
+  'appt.kind.nutritionniste': 'Nutritionist / dietitian',
+  'appt.kind.psychologue': 'Psychologist',
+  'appt.group.consultations': 'Appointments',
+  'appt.group.exams': 'Tests',
+  'appt.group.other': 'Other',
   'appt.label': 'Details (optional)',
   'appt.date': 'Date',
   'appt.time': 'Time (optional)',

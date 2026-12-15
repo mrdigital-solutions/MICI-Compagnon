@@ -10,6 +10,7 @@ import { TopNav } from './components/Layout/TopNav'
 import { SettingsModal } from './components/Settings/SettingsModal'
 import { BreathingModal } from './components/Wellness/BreathingModal'
 import { PromoBubbles } from './components/Wellness/PromoBubbles'
+import { WebEndedScreen } from './components/Wellness/WebEndedScreen'
 import { TodayEventsBubble, buildTodayEvents } from './components/Wellness/TodayEventsBubble'
 import { DbHealthBanner } from './components/Common/DbHealthBanner'
 import { InstallBanner } from './components/Common/InstallBanner'
@@ -20,6 +21,8 @@ import { displayTreatment } from './i18n/dataLabels'
 import type { AppTab } from './types'
 import { getTodayKey } from './utils/dateUtils'
 import { triggerLocalReminderIfNeeded } from './utils/notifications'
+import { webDevice } from './utils/platform'
+import { isWebEnded } from './utils/playMigration'
 import { usePremium } from './utils/premium'
 import { PremiumSheet } from './components/Premium/PremiumSheet'
 import { TODAY_SEEN_EVENT, wasSeenToday } from './utils/todayEventsSeen'
@@ -32,7 +35,21 @@ const ReportTab = lazy(() =>
   import('./components/Report/ReportTab').then((m) => ({ default: m.ReportTab })),
 )
 
+/** Version web sur Android : après la date de fin, seul l'écran de sauvegarde s'affiche. */
 export function App() {
+  const [ended, setEnded] = useState(() => isWebEnded(webDevice(), Date.now()))
+  useEffect(() => {
+    // Appli restée ouverte en arrière-plan : vérifié au retour, sans couper une saisie en cours
+    const check = () => {
+      if (document.visibilityState === 'visible') setEnded(isWebEnded(webDevice(), Date.now()))
+    }
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [])
+  return ended ? <WebEndedScreen /> : <MainApp />
+}
+
+function MainApp() {
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<AppTab>('calendar')
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null)

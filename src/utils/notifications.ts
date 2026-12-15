@@ -47,11 +47,21 @@ export function buildNativeReminders(
   const minutes = parseReminderHour(settings.reminderHour)
   const list: NativeReminder[] = []
   if (settings.reminderDayBefore) {
-    const { title, body } = buildReminderText(nextInjection, settings.treatmentName, 1)
+    const { title, body } = buildReminderText(
+      nextInjection,
+      settings.treatmentName,
+      1,
+      settings.pensPerDose === 2,
+    )
     list.push({ id: 1, at: reminderTime(nextInjection.scheduledDate, minutes, -1), title, body })
   }
   if (settings.reminderSameDay) {
-    const { title, body } = buildReminderText(nextInjection, settings.treatmentName, 0)
+    const { title, body } = buildReminderText(
+      nextInjection,
+      settings.treatmentName,
+      0,
+      settings.pensPerDose === 2,
+    )
     list.push({ id: 2, at: reminderTime(nextInjection.scheduledDate, minutes, 0), title, body })
   }
   return list.filter((r) => r.at > now)
@@ -121,12 +131,14 @@ export function buildReminderText(
   injection: InjectionRecord,
   treatmentName: string,
   daysUntil: number,
+  /** 2 stylos par prise : le site est annoncé comme une paire (« les deux cuisses ») */
+  twoPens = false,
 ): { title: string; body: string } {
   const kind = isOralTreatment(treatmentName) ? 'oral' : 'injection'
   const day = daysUntil === 0 ? 'today' : 'tomorrow'
   return {
     title: t(`notif.${day}Title.${kind}`, { treatment: displayTreatment(treatmentName) }),
-    body: t(`notif.${day}Body.${kind}`, { site: getSiteLabel(injection.site) }),
+    body: t(`notif.${day}Body.${kind}`, { site: getSiteLabel(injection.site, twoPens) }),
   }
 }
 
@@ -171,7 +183,12 @@ export async function triggerLocalReminderIfNeeded(
   const marker = `${today}:${daysUntil}`
   if (readMarker() === marker) return
 
-  const { title, body } = buildReminderText(nextInjection, settings.treatmentName, daysUntil)
+  const { title, body } = buildReminderText(
+    nextInjection,
+    settings.treatmentName,
+    daysUntil,
+    settings.pensPerDose === 2,
+  )
 
   try {
     if (native) {

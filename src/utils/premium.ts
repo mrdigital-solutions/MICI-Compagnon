@@ -126,18 +126,102 @@ function readPurchased(): boolean {
   return devSimulation() ? readDevPremium() : false
 }
 
+// ---------------------------------------------------------------------------
+// Essai de 10 jours : à la première ouverture de l'appli Google Play, tout est ouvert pendant
+// 10 jours, sans carte bancaire ni abonnement caché. Ensuite, les fonctions Premium sont floutées
+// (les données restent visibles). La date de début reste sur l'appareil, hors de la base de
+// données : restaurer une sauvegarde ne relance pas l'essai.
+// ---------------------------------------------------------------------------
+export const TRIAL_DAYS = 10
+const TRIAL_KEY = 'mici_trial_start'
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Début de l'essai (ms), ou null s'il n'a pas démarré. */
+export function trialStart(): number | null {
+  try {
+    const value = Number(localStorage.getItem(TRIAL_KEY))
+    return Number.isFinite(value) && value > 0 ? value : null
+  } catch {
+    return null
+  }
+}
+
+/** Fin de l'essai (ms), ou null s'il n'a pas démarré. */
+export function trialEnd(): number | null {
+  const start = trialStart()
+  return start === null ? null : start + TRIAL_DAYS * DAY_MS
+}
+
+function trialActive(now = Date.now()): boolean {
+  const end = trialEnd()
+  return end !== null && now < end
+}
+
+/** Démarre l'essai à la première ouverture de l'appli Play (une seule fois par installation). */
+function startTrialIfNeeded(now = Date.now()): void {
+  if (!premiumEnabled() || trialStart() !== null) return
+  try {
+    localStorage.setItem(TRIAL_KEY, String(now))
+  } catch {
+    // Stockage indisponible : pas d'essai plutôt qu'un essai qui ne finirait jamais
+  }
+}
+
+/** Abonnement, achat à vie ou code examinateur : Premium au-delà de l'essai. */
+function paidActive(): boolean {
+  return readPurchased() || reviewActive()
+}
+
+/** Premium obtenu autrement que par l'essai (abonnement, achat à vie, code examinateur). */
+export function hasPaidPremium(): boolean {
+  return paidActive()
+}
+
+/** Jours d'essai restants (0 si l'essai est fini, absent, ou si Premium est déjà payé). */
+export function trialDaysLeft(now = Date.now()): number {
+  const end = trialEnd()
+  if (end === null || now >= end || paidActive()) return 0
+  return Math.max(1, Math.ceil((end - now) / DAY_MS))
+}
+
+startTrialIfNeeded()
+
 function readActive(): boolean {
-  return !premiumEnabled() || readPurchased() || reviewActive()
+  return !premiumEnabled() || paidActive() || trialActive()
 }
 
 let active = readActive()
 const listeners = new Set<() => void>()
 
-function setActive(purchased: boolean): void {
-  const value = purchased || reviewActive() || !premiumEnabled()
-  if (value === active) return
-  active = value
+function emit(): void {
   listeners.forEach((l) => l())
+}
+
+function setActive(purchased: boolean): void {
+  const value = purchased || reviewActive() || trialActive() || !premiumEnabled()
+  active = value
+  // Toujours prévenir : un achat pendant l'essai ne change pas « actif », mais change le compteur
+  emit()
+}
+
+// Fin de l'essai : Premium se verrouille sans attendre la prochaine ouverture
+let trialTimer: number | undefined
+function scheduleTrialExpiry(): void {
+  window.clearTimeout(trialTimer)
+  const end = trialEnd()
+  if (end === null) return
+  const wait = end - Date.now()
+  if (wait > 0 && wait < 2 ** 31 - 1) {
+    trialTimer = window.setTimeout(() => setActive(readPurchased()), wait + 500)
+  }
+}
+
+if (typeof window !== 'undefined') {
+  scheduleTrialExpiry()
+  // Appli restée en arrière-plan : l'état est revérifié au retour
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') setActive(readPurchased())
+  })
 }
 
 if (typeof window !== 'undefined') {
@@ -156,6 +240,15 @@ export function isPremium(): boolean {
 
 export function usePremium(): boolean {
   return useSyncExternalStore(subscribe, isPremium, isPremium)
+}
+
+/** Jours d'essai gratuit restants (0 : pas d'essai en cours). */
+export function useTrialDaysLeft(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => trialDaysLeft(),
+    () => 0,
+  )
 }
 
 /** Une date du journal est-elle visible sans Premium ? */

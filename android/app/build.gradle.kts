@@ -20,8 +20,8 @@ android {
         applicationId = "com.mrdigitalsolutions.micicompagnon"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.0.1"
     }
 
     // Interface embarquée : la compilation web « npm run build:android » produit ../dist-android
@@ -55,6 +55,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.android.billingclient:billing:9.1.0")
+    implementation("com.google.android.play:app-update:2.1.0")   // mise à jour proposée dans l'appli
     implementation("androidx.fragment:fragment:1.8.9")   // la facturation tire un ancien Fragment : API ActivityResult
 }
 

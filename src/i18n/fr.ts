@@ -79,6 +79,11 @@ export const fr = {
   'treatment.nextInjection': 'Prochaine injection',
 
   // Première ouverture / replanification
+  'setup.import.title': 'Vous utilisez déjà MICI Compagnon ?',
+  'setup.import.text':
+    "Retrouvez vos données en chargeant votre fichier de sauvegarde, au lieu de tout ressaisir.",
+  'setup.import.button': 'Importer ma sauvegarde',
+  'setup.import.loading': 'Importation…',
   'setup.title': 'Planifier votre traitement',
   'setup.subtitle':
     'Configurez votre traitement et votre prochaine prise pour générer le calendrier.',
@@ -135,11 +140,13 @@ export const fr = {
   'calendar.dot.done': 'Injection réalisée',
   'calendar.dot.planned': 'Injection prévue',
   'calendar.dot.shifted': 'Injection décalée',
+  'calendar.dot.appointment': 'Examen ou rendez-vous',
   'calendar.dot.entry': 'Journal saisi',
   'calendar.legend.planned': 'Injection prévue',
   'calendar.legend.done': 'Faite / Sans douleur',
   'calendar.legend.shifted': 'Décalée / Légers',
   'calendar.legend.flare': 'Poussée / Fièvre',
+  'calendar.legend.appointment': 'Examen / rendez-vous',
 
   // Valider une injection / une prise
   'confirm.title.injection': "Valider l'injection",
@@ -147,6 +154,10 @@ export const fr = {
   'confirm.date.injection': "Date réelle d'injection",
   'confirm.date.oral': 'Date réelle de la prise',
   'confirm.site': "Point d'injection (rotation)",
+  'confirm.recommended': 'Conseillé',
+  'confirm.pairHint': 'Un stylo de chaque côté de la zone choisie.',
+  'site.pair.cuisse': 'Les deux cuisses',
+  'site.pair.ventre': 'Les deux côtés du ventre',
   'confirm.note': 'Remarque (optionnel)',
   'confirm.notePlaceholder': "Ex: Légère rougeur au point d'injection...",
   'confirm.submitting': 'Validation...',
@@ -243,6 +254,13 @@ export const fr = {
   'settings.zonesHelp':
     'La zone suggérée pour chaque injection alterne uniquement entre ces zones.',
   'settings.stockAndAppointments': 'Stock & rendez-vous',
+  'settings.moreAppointments':
+    'Pour ajouter d’autres examens ou rendez-vous (coloscopie, IRM, autres médecins…) avec rappels, voir la carte « Examens et rendez-vous » du Calendrier.',
+  'settings.pensPerDose': 'Stylos par prise',
+  'settings.pensPerDose.1': '1 stylo par prise',
+  'settings.pensPerDose.2': '2 stylos par prise (un de chaque côté)',
+  'settings.pensPerDoseHelp':
+    'Avec 2 stylos, chaque prise se fait en 2 injections (par exemple dans les deux cuisses) et le stock baisse de 2.',
   'settings.pens': 'Stylos en stock',
   'settings.nextGastro': 'Prochain RDV gastro',
   'settings.nextBloodTest': 'Prise de sang',
@@ -314,40 +332,75 @@ export const fr = {
     "Une idée, une suggestion, un souci ou une question ? Écrivez-nous : l'application évolue grâce à vos retours. Indiquez la version de l'application (v{version}) en cas de problème, et ne mettez pas d'informations médicales personnelles dans votre message.",
   'settings.feedback.button': 'Donner mon avis ou une idée',
   'settings.feedback.note': "S'ouvre dans Messenger (un compte Facebook est nécessaire).",
-  'settings.support.title': 'Soutenir MICI Compagnon (Bêta gratuite)',
+  'settings.support.title':
+    'Soutenir MICI Compagnon',
   'settings.support.text':
-    "Phase de test 100 % gratuite, sans pub et privée (données stockées sur votre appareil). Les personnes qui soutiennent le projet pendant cette période auront l'accès à vie offert à la future version complète.",
+    "Un don libre aide à payer les frais et à faire évoluer l'application. Elle reste sans pub, et vos données restent sur votre appareil.",
   'settings.support.button': 'Soutenir le projet sur Ko-fi',
   'settings.support.missing': 'Lien de don à configurer dans src/config/support.ts.',
 
   // Bulle de soutien
   'supportBubble.title': 'Soutenir MICI Compagnon',
-  'supportBubble.subtitle': 'Bêta gratuite · Accès à vie offert aux donateurs',
+  'supportBubble.subtitle':
+    "Un don libre, si l'appli vous aide",
   'supportBubble.text':
-    "Votre don aide à financer les frais et l'évolution de l'appli. En remerciement, chaque soutien sur Ko-fi recevra **l'accès à vie offert par e-mail** à la sortie !",
+    "Votre don aide à financer les frais et l'évolution de l'appli. Elle reste sans pub, et vos données restent sur votre appareil. Merci !",
   'supportBubble.button': 'Soutenir sur Ko-fi',
   'supportBubble.later': 'Plus tard',
   'supportBubble.never': 'Ne plus afficher ce message',
-  'playBubble.title': 'MICI Compagnon est sur Google Play',
-  'playBubble.subtitle':
-    "L'appli Android officielle · gratuite, avec options Premium",
+  'playBubble.title': 'MICI Compagnon passe sur Google Play',
+  'playBubble.subtitle': "L'appli Android officielle · gratuite, avec options Premium",
   'playBubble.text':
-    "Cette version de l'appli va bientôt s'arrêter : MICI Compagnon continue dans l'appli Google Play, avec des rappels fiables même téléphone fermé. Vos données ne passent pas toutes seules dans la nouvelle appli : suivez ces 3 étapes pour les transférer avant l'arrêt.",
-  'playBubble.step1':
-    'Sauvegardez vos données de cette version (fichier enregistré dans Téléchargements).',
+    "Sur Android, cette version s'utilise **jusqu'au {date} inclus**. Ensuite, MICI Compagnon continue dans l'appli Google Play, avec des rappels même téléphone fermé. Vos données ne passent pas toutes seules : suivez ces 3 étapes.",
+  'playBubble.step1': 'Sauvegardez vos données (fichier enregistré dans Téléchargements).',
   'playBubble.save': 'Sauvegarder mes données',
-  'playBubble.saved': 'Sauvegarde enregistrée',
-  'playBubble.saveError': "La sauvegarde n'a pas pu être créée. Essayez depuis Paramètres & Sauvegarde.",
+  'playBubble.saved': 'Sauvegarde lancée : vérifiez vos Téléchargements',
+  'playBubble.saveError':
+    "La sauvegarde n'a pas pu être créée. Réessayez, ou écrivez-nous : {email}",
   'playBubble.step2': "Installez l'appli depuis Google Play.",
   'playBubble.install': 'Installer depuis Google Play',
   'playBubble.step3':
-    "Dans l'appli, ouvrez Paramètres & Sauvegarde → Restaurer, puis choisissez le fichier de sauvegarde.",
+    "Dans l'appli, validez la première configuration, puis ouvrez **Paramètres & Sauvegarde → Restaurer** et choisissez le fichier. Vérifiez que tout y est avant de supprimer l'ancienne icône.",
+  'playBubble.inApp':
+    "⚠️ Vous êtes dans le navigateur de Facebook / Instagram, qui peut bloquer la sauvegarde. Ouvrez plutôt MICI Compagnon là où vous l'utilisez d'habitude (icône ou Chrome) : c'est là que sont vos données.",
   'playBubble.donors':
-    '💛 Vous avez soutenu MICI Compagnon par un don ? Comme promis, **Premium à vie vous est offert** : vous recevrez un code par e-mail. Rien reçu ? Écrivez-nous :',
+    "💛 Vous avez soutenu MICI Compagnon par un don ? Comme promis, **Premium à vie vous est offert** : vous recevrez un code par e-mail. Rien reçu, ou besoin d'aide ? Écrivez-nous :",
   'playBubble.done': "C'est fait",
   'playBubble.later': 'Plus tard',
+
+  // Mise à jour de l'appli Google Play
+  'update.available.title': 'Mise à jour disponible',
+  'update.available.text':
+    "Une nouvelle version de MICI Compagnon est sur Google Play. Elle se télécharge pendant que vous utilisez l'appli, et vos données sont conservées.",
+  'update.available.button': 'Mettre à jour',
+  'update.downloading.title': 'Téléchargement en cours',
+  'update.downloading.text': "Vous pouvez continuer à utiliser l'appli.",
+  'update.ready.title': 'Mise à jour prête',
+  'update.ready.text': "L'appli va se fermer quelques secondes, puis se rouvrir à jour.",
+  'update.ready.button': 'Redémarrer',
+  'update.failed.title': "La mise à jour n'a pas abouti",
+  'update.failed.text': 'Vous pouvez la faire depuis Google Play.',
+  'update.failed.button': 'Ouvrir Google Play',
+  'update.later': 'Plus tard',
+
+  // Fin de la version web sur Android
+  'webEnded.title': 'MICI Compagnon continue sur Google Play',
+  'webEnded.text':
+    "La version web n'est plus disponible sur Android. **Vos données sont toujours sur ce téléphone** : sauvegardez-les, puis retrouvez-les dans l'appli.",
+  'webEnded.textNew':
+    "La version web n'est plus disponible sur Android. Installez l'appli officielle : elle est gratuite, avec des options Premium.",
+
+  // iPhone, iPad, ordinateur : rien ne change
+  'webContinues.title': 'Rien ne change pour vous',
+  'webContinues.apple':
+    "MICI Compagnon est sorti sur Google Play, pour Android seulement. Sur iPhone et iPad, il n'y a pas encore d'appli : pour l'instant, vous continuez ici, **comme avant**, et vos données restent sur votre appareil.",
+  'webContinues.computer':
+    'MICI Compagnon est sorti sur Google Play, pour Android. Sur ordinateur, vous continuez ici, **comme avant**, et vos données restent sur cet appareil.',
+  'webContinues.backup':
+    'Pensez à faire une sauvegarde de temps en temps : **Paramètres & Sauvegarde → Sauvegarder**.',
+  'webContinues.link': "Voir l'appli Android sur Google Play",
   'supportBubble.textMoment':
-    "Content que l'appli vous serve ! Elle est gratuite, sans pub, et vos données restent sur votre téléphone. Un petit café aide à payer l'hébergement et mon temps. En remerciement, chaque soutien sur Ko-fi recevra **l'accès à vie offert par e-mail** à la sortie !",
+    "Content que l'appli vous serve ! Elle est sans pub, et vos données restent sur votre appareil. Un petit café aide à payer l'hébergement et mon temps. Merci !",
 
   // Bulle d'avis
   'feedbackBubble.title': 'Votre avis nous intéresse',
@@ -369,8 +422,6 @@ export const fr = {
     "Vous êtes dans le navigateur de Facebook / Instagram, qui ne permet pas d'installer l'appli. Touchez **⋯** (en haut à droite) puis **Ouvrir dans le navigateur**, puis installez-la depuis Chrome.",
   'install.ios':
     "Touchez **Partager** (le carré avec une flèche vers le haut), puis **Sur l'écran d'accueil**.",
-  'install.android':
-    "Touchez le menu **⋮** (en haut à droite), puis **Ajouter à l'écran d'accueil** ou **Installer l'application**.",
   'install.help': "Comment installer l'application ?",
   'install.helpTitle': 'Installer MICI Compagnon',
   'install.yourPhone': 'Votre téléphone',
@@ -379,10 +430,7 @@ export const fr = {
   'install.helpInAppTitle': '⚠️ Lien ouvert depuis Facebook ou Instagram',
   'install.helpInApp':
     "Le navigateur de Facebook / Instagram ne permet pas d'installer l'application. Touchez d'abord **⋯** en haut à droite, puis **Ouvrir dans le navigateur** (ou **Ouvrir dans Safari** sur iPhone). Suivez ensuite les étapes ci-dessous.",
-  'install.helpAndroid1': "Ouvrez l'application dans **Chrome**.",
-  'install.helpAndroid2': "Touchez **Installer** dans le bandeau en haut de l'écran.",
-  'install.helpAndroid3':
-    "Sinon : menu **⋮** en haut à droite → **Installer l'application** ou **Ajouter à l'écran d'accueil**.",
+  'install.helpAndroid': "Installez l'appli officielle :",
   'install.helpIos1': "Ouvrez l'application dans **Safari**.",
   'install.helpIos2': 'Touchez **Partager** (le carré avec une flèche vers le haut).',
   'install.helpIos3': "Choisissez **Sur l'écran d'accueil**, puis **Ajouter**.",
@@ -866,6 +914,32 @@ export const fr = {
     "Cette journée a plus de {days} jours. Elle reste bien enregistrée sur votre téléphone : passez à Premium pour la revoir.",
   'premium.settingsText': 'Import PDF, courbes, rapport PDF, historique complet, aliments, examens.',
   'premium.settingsActive': 'Actif',
+  // Essai gratuit de 10 jours (appli Google Play)
+  'trial.welcome.title': 'Bienvenue ! Profitez de tout pendant {days} jours',
+  'trial.welcome.subtitle': 'Sans rien payer, sans engagement',
+  'trial.welcome.text':
+    "Vous avez accès à toute l'application pendant {days} jours. Ensuite, ces fonctions Premium seront floutées :",
+  'trial.welcome.after':
+    "Tout ce que vous avez saisi reste visible et sauvegardé. Le calendrier et les rappels d'injection, le journal du jour, la carte urgence, la respiration et la sauvegarde restent gratuits.",
+  'trial.welcome.button': "C'est parti",
+  'trial.ending.title': 'Votre essai gratuit se termine bientôt',
+  'trial.ending.text_one':
+    "Il reste {count} jour d'essai gratuit. Ensuite, les fonctions Premium seront floutées ; vos données restent visibles et sauvegardées.",
+  'trial.ending.text_other':
+    "Il reste {count} jours d'essai gratuit. Ensuite, les fonctions Premium seront floutées ; vos données restent visibles et sauvegardées.",
+  'trial.ended.title': 'Votre essai gratuit est terminé',
+  'trial.ended.text':
+    "Merci d'avoir essayé ! Les fonctions Premium sont maintenant floutées. Tout ce que vous avez saisi reste visible et sauvegardé, et vous pouvez y revenir à tout moment avec Premium.",
+  'trial.seePremium': 'Voir Premium',
+  'trial.later': 'Plus tard',
+  'trial.close': 'Fermer',
+  'trial.badge': 'Essai',
+  'trial.settingsLine_one': 'Essai gratuit : il reste {count} jour, tout est accessible.',
+  'trial.settingsLine_other': 'Essai gratuit : il reste {count} jours, tout est accessible.',
+  'trial.sheetBanner_one':
+    "Essai gratuit en cours : il reste {count} jour. Tout est accessible, vous n'avez rien à payer pour l'instant.",
+  'trial.sheetBanner_other':
+    "Essai gratuit en cours : il reste {count} jours. Tout est accessible, vous n'avez rien à payer pour l'instant.",
   'premium.haveCode': "J'ai un code",
   'premium.codePlaceholder': 'Code',
   'premium.codeApply': 'Valider',
@@ -903,6 +977,15 @@ export const fr = {
   'appt.kind.prise_de_sang': 'Prise de sang',
   'appt.kind.calprotectine': 'Calprotectine (selles)',
   'appt.kind.autre': 'Autre',
+  'appt.kind.rhumato': 'Rhumatologue',
+  'appt.kind.dermato': 'Dermatologue',
+  'appt.kind.ophtalmo': 'Ophtalmologue',
+  'appt.kind.proctologue': 'Proctologue / chirurgien digestif',
+  'appt.kind.nutritionniste': 'Nutritionniste / diététicien',
+  'appt.kind.psychologue': 'Psychologue',
+  'appt.group.consultations': 'Rendez-vous',
+  'appt.group.exams': 'Examens',
+  'appt.group.other': 'Autre',
   'appt.label': 'Précision (facultatif)',
   'appt.date': 'Date',
   'appt.time': 'Heure (facultatif)',

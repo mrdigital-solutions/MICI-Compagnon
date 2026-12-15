@@ -4,9 +4,11 @@ import {
   BackupFormatError,
   DEFAULT_SETTINGS,
   applyInjectionZonesToPlanned,
+  applyPensPerDoseToPlanned,
   applyTreatmentToPlanned,
   base64ToBytes,
   getNextRecommendedSite,
+  getPairedSite,
   bytesToBase64,
   db,
   ensureUpcomingInjections,
@@ -89,6 +91,62 @@ describe('planning des injections', () => {
     expect(settings?.penStock).toBe(3)
     const done = await db.injections.get(list[0].id!)
     expect(done?.site).toBeUndefined()
+  })
+
+  it('2 stylos par prise : deux sites, stock -2 et rotation des paires', async () => {
+    await db.settings.update('default', { penStock: 5, injectionZones: 'all' })
+    await initializeInjectionSchedule({
+      treatmentName: 'Yuflima 80 mg',
+      nextInjectionDate: '2026-12-01',
+      cycleDays: 14,
+      lastSite: 'ventre_droite',
+      horizonCount: 3,
+    })
+    await applyPensPerDoseToPlanned(2)
+    expect((await db.settings.get('default'))?.pensPerDose).toBe(2)
+    // Cuisses, puis ventre, puis cuisses : le repère est toujours le côté gauche
+    expect((await planned()).map((i) => i.site)).toEqual([
+      'cuisse_gauche',
+      'ventre_gauche',
+      'cuisse_gauche',
+    ])
+
+    const [first] = await planned()
+    await markInjectionDone({ injectionId: first.id!, site: 'cuisse_gauche', actualDate: '2026-12-01' })
+    const done = await db.injections.get(first.id!)
+    expect(done?.site).toBe('cuisse_gauche')
+    expect(done?.site2).toBe('cuisse_droite')
+    expect((await db.settings.get('default'))?.penStock).toBe(3)
+    // Jamais de stock négatif
+    await db.settings.update('default', { penStock: 1 })
+    const [second] = await planned()
+    await markInjectionDone({ injectionId: second.id!, site: 'ventre_gauche', actualDate: '2026-12-15' })
+    expect((await db.settings.get('default'))?.penStock).toBe(0)
+  })
+
+  it('1 stylo par prise : aucun second site, stock -1 (comportement inchangé)', async () => {
+    await db.settings.update('default', { penStock: 3 })
+    await initializeInjectionSchedule({
+      treatmentName: 'Yuflima 80 mg',
+      nextInjectionDate: '2026-12-01',
+      cycleDays: 14,
+      horizonCount: 2,
+    })
+    const [first] = await planned()
+    await markInjectionDone({ injectionId: first.id!, site: 'cuisse_gauche', actualDate: '2026-12-01' })
+    expect((await db.injections.get(first.id!))?.site2).toBeUndefined()
+    expect((await db.settings.get('default'))?.penStock).toBe(2)
+  })
+
+  it('paires : zones choisies et côté opposé', () => {
+    expect(getPairedSite('cuisse_gauche')).toBe('cuisse_droite')
+    expect(getPairedSite('ventre_droite')).toBe('ventre_gauche')
+    expect(getNextRecommendedSite(undefined, 'cuisse', true)).toBe('cuisse_gauche')
+    expect(getNextRecommendedSite('cuisse_gauche', 'cuisse', true)).toBe('cuisse_gauche')
+    expect(getNextRecommendedSite('cuisse_droite', 'ventre', true)).toBe('ventre_gauche')
+    expect(getNextRecommendedSite('cuisse_gauche', 'all', true)).toBe('ventre_gauche')
+    expect(getNextRecommendedSite('ventre_droite', 'all', true)).toBe('cuisse_gauche')
+    expect(getNextRecommendedSite(undefined, 'all', true)).toBe('cuisse_gauche')
   })
 
   it('met à jour dose et sites des prises prévues lors du changement de traitement', async () => {

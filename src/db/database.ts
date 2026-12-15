@@ -104,15 +104,42 @@ export function getAllowedSites(preference: InjectionZonePreference = 'all') {
   return INJECTION_SITES
 }
 
+/** La dose se fait-elle avec 2 stylos (une injection de chaque côté) ? */
+export function usesTwoPens(settings?: Pick<AppSettings, 'pensPerDose'>): boolean {
+  return settings?.pensPerDose === 2
+}
+
+/** Site du second stylo : l'autre côté de la même zone (cuisse gauche ↔ cuisse droite). */
+export function getPairedSite(site: InjectionSite): InjectionSite {
+  const zone = INJECTION_SITES.find((s) => s.id === site)?.zone
+  return (INJECTION_SITES.find((s) => s.zone === zone && s.id !== site) ?? INJECTION_SITES[0]).id
+}
+
+/** Avec 2 stylos, la rotation alterne les zones : cuisses, ventre, cuisses… (côté gauche en repère). */
+function getNextPairAnchor(
+  lastSite: InjectionSite | undefined,
+  preference: InjectionZonePreference,
+): InjectionSite {
+  const zones: ('Cuisse' | 'Ventre')[] =
+    preference === 'cuisse' ? ['Cuisse'] : preference === 'ventre' ? ['Ventre'] : ['Cuisse', 'Ventre']
+  const lastZone = INJECTION_SITES.find((s) => s.id === lastSite)?.zone
+  const index = lastZone ? zones.indexOf(lastZone) : -1
+  const zone = zones[(index + 1) % zones.length]
+  return (INJECTION_SITES.find((s) => s.zone === zone) ?? INJECTION_SITES[0]).id
+}
+
 /**
  * Prochain site de la rotation, toujours choisi parmi les zones autorisées.
  * Si le dernier site est hors des zones choisies (ex. ventre alors que seules les cuisses
  * sont autorisées), on alterne le côté : ventre gauche → cuisse droite.
+ * Avec 2 stylos (`pair`), le site renvoyé est le repère d'une paire (voir getPairedSite).
  */
 export function getNextRecommendedSite(
   lastSite?: InjectionSite,
   preference: InjectionZonePreference = 'all',
+  pair = false,
 ): InjectionSite {
+  if (pair) return getNextPairAnchor(lastSite, preference)
   const allowed = getAllowedSites(preference)
   if (!lastSite) return allowed[0].id
   const idx = allowed.findIndex((s) => s.id === lastSite)
@@ -121,8 +148,13 @@ export function getNextRecommendedSite(
   return (allowed.find((s) => s.side !== lastSide) ?? allowed[0]).id
 }
 
-export function getSiteLabel(site?: InjectionSite): string {
+/** Nom du site ; avec 2 stylos (`pair`), nom de la paire (« Les deux cuisses »). */
+export function getSiteLabel(site?: InjectionSite, pair = false): string {
   if (!site) return t('common.notProvided')
+  if (pair) {
+    const zone = INJECTION_SITES.find((s) => s.id === site)?.zone
+    if (zone) return t(zone === 'Cuisse' ? 'site.pair.cuisse' : 'site.pair.ventre')
+  }
   return INJECTION_SITES.some((s) => s.id === site) ? t(`site.${site}`) : site
 }
 
@@ -156,7 +188,7 @@ export async function initializeInjectionSchedule(params: {
       const scheduledDate = addDays(nextInjectionDate, i * cycleDays)
       const recommendedSite = oral
         ? undefined
-        : getNextRecommendedSite(rollingSite, currentSettings?.injectionZones)
+        : getNextRecommendedSite(rollingSite, currentSettings?.injectionZones, usesTwoPens(currentSettings))
       if (recommendedSite) rollingSite = recommendedSite
       records.push({
         scheduledDate,
@@ -218,7 +250,9 @@ export async function ensureUpcomingInjections(horizonCount = 12): Promise<void>
 
   for (let i = 1; i <= needed; i++) {
     const scheduledDate = addDays(lastDate, i * settings.cycleDays)
-    const nextSite = oral ? undefined : getNextRecommendedSite(lastSite, settings.injectionZones)
+    const nextSite = oral
+      ? undefined
+      : getNextRecommendedSite(lastSite, settings.injectionZones, usesTwoPens(settings))
     if (nextSite) lastSite = nextSite
     newRecords.push({
       scheduledDate,
@@ -242,6 +276,8 @@ export async function ensureUpcomingInjections(horizonCount = 12): Promise<void>
 export async function markInjectionDone(params: {
   injectionId: number
   site?: InjectionSite
+  /** Site du second stylo (seulement avec 2 stylos par prise) ; par défaut l'autre côté de la zone */
+  site2?: InjectionSite
   actualDate?: string
   notes?: string
 }): Promise<void> {
@@ -251,6 +287,8 @@ export async function markInjectionDone(params: {
     const settings = (await db.settings.get('default')) ?? DEFAULT_SETTINGS
     const oral = isOralTreatment(settings.treatmentName)
     const site = oral ? undefined : params.site
+    const twoPens = !oral && usesTwoPens(settings)
+    const site2 = twoPens && site ? (params.site2 ?? getPairedSite(site)) : undefined
 
     const target = await db.injections.get(injectionId)
     if (!target) return
@@ -259,13 +297,14 @@ export async function markInjectionDone(params: {
       status: 'done',
       actualDate,
       site,
+      site2,
       notes: notes?.trim() || target.notes,
     })
 
-    // Le stock de stylos ne concerne que les traitements injectables
+    // Le stock de stylos ne concerne que les traitements injectables (2 stylos par prise : -2)
     const nextStock =
       !oral && settings.penStock !== undefined && settings.penStock > 0
-        ? settings.penStock - 1
+        ? Math.max(0, settings.penStock - (twoPens ? 2 : 1))
         : settings.penStock
 
     await db.settings.update('default', {
@@ -284,7 +323,9 @@ export async function markInjectionDone(params: {
     let rollingSite: InjectionSite | undefined = site
     for (let i = 0; i < laterPlanned.length; i++) {
       const nextDate = addDays(actualDate, (i + 1) * settings.cycleDays)
-      rollingSite = oral ? undefined : getNextRecommendedSite(rollingSite, settings.injectionZones)
+      rollingSite = oral
+        ? undefined
+        : getNextRecommendedSite(rollingSite, settings.injectionZones, usesTwoPens(settings))
       if (laterPlanned[i].id !== undefined) {
         await db.injections.update(laterPlanned[i].id!, {
           scheduledDate: nextDate,
@@ -338,7 +379,8 @@ export async function shiftInjectionAndRecalculate(params: {
     // Create the new planned injection at newDate
     let rollingSite: InjectionSite | undefined = oral
       ? undefined
-      : (target.site ?? getNextRecommendedSite(settings.lastInjectionSite, settings.injectionZones))
+      : (target.site ??
+        getNextRecommendedSite(settings.lastInjectionSite, settings.injectionZones, usesTwoPens(settings)))
     await db.injections.add({
       scheduledDate: newDate,
       status: 'planned',
@@ -351,7 +393,9 @@ export async function shiftInjectionAndRecalculate(params: {
     // Recalculate all subsequent planned dates based on newDate + i * cycleDays
     for (let i = 0; i < laterPlanned.length; i++) {
       const recalculatedDate = addDays(newDate, (i + 1) * settings.cycleDays)
-      rollingSite = oral ? undefined : getNextRecommendedSite(rollingSite, settings.injectionZones)
+      rollingSite = oral
+        ? undefined
+        : getNextRecommendedSite(rollingSite, settings.injectionZones, usesTwoPens(settings))
       if (laterPlanned[i].id !== undefined) {
         await db.injections.update(laterPlanned[i].id!, {
           scheduledDate: recalculatedDate,
@@ -402,7 +446,9 @@ export async function applyTreatmentToPlanned(treatmentName: string): Promise<vo
       if (inj.id === undefined) continue
       let site: InjectionSite | undefined
       if (!oral) {
-        site = inj.site ?? getNextRecommendedSite(rollingSite, settings?.injectionZones)
+        site =
+          inj.site ??
+          getNextRecommendedSite(rollingSite, settings?.injectionZones, usesTwoPens(settings))
         rollingSite = site
       }
       await db.injections.update(inj.id, { doseMg, site })
@@ -426,7 +472,27 @@ export async function applyInjectionZonesToPlanned(
     let rollingSite = settings.lastInjectionSite
     for (const inj of planned) {
       if (inj.id === undefined) continue
-      rollingSite = getNextRecommendedSite(rollingSite, preference)
+      rollingSite = getNextRecommendedSite(rollingSite, preference, usesTwoPens(settings))
+      await db.injections.update(inj.id, { site: rollingSite })
+    }
+  })
+}
+
+/**
+ * Enregistre le nombre de stylos par prise (1 ou 2) et recalcule les sites des prises encore
+ * prévues (2 stylos : une paire de sites, une injection de chaque côté). L'historique n'est pas modifié.
+ */
+export async function applyPensPerDoseToPlanned(pensPerDose: 1 | 2): Promise<void> {
+  await db.transaction('rw', db.injections, db.settings, async () => {
+    const settings = (await db.settings.get('default')) ?? DEFAULT_SETTINGS
+    await db.settings.update('default', { pensPerDose })
+    if (isOralTreatment(settings.treatmentName)) return
+
+    const planned = await db.injections.where('status').equals('planned').sortBy('scheduledDate')
+    let rollingSite = settings.lastInjectionSite
+    for (const inj of planned) {
+      if (inj.id === undefined) continue
+      rollingSite = getNextRecommendedSite(rollingSite, settings.injectionZones, pensPerDose === 2)
       await db.injections.update(inj.id, { site: rollingSite })
     }
   })

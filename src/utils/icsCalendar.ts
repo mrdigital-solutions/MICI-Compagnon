@@ -35,12 +35,14 @@ export function buildInjectionIcs(
   treatmentName: string,
   reminderHour = '09:00',
   now: Date = new Date(),
+  /** 2 stylos par prise : le site est annoncé comme une paire (« les deux cuisses ») */
+  twoPens = false,
 ): string {
   const hour = /^\d{2}:\d{2}$/.test(reminderHour) ? reminderHour : '09:00'
   const kind = isOralTreatment(treatmentName) ? 'oral' : 'injection'
   const vars = {
     treatment: displayTreatment(treatmentName),
-    site: getSiteLabel(injection.site),
+    site: getSiteLabel(injection.site, twoPens),
   }
   const label = t(`ics.label.${kind}`, vars)
   const description = t(`ics.description.${kind}`, vars)
@@ -82,8 +84,9 @@ export function downloadInjectionIcs(
   injection: InjectionRecord,
   treatmentName: string,
   reminderHour?: string,
+  twoPens = false,
 ): void {
-  const blob = new Blob([buildInjectionIcs(injection, treatmentName, reminderHour)], {
+  const blob = new Blob([buildInjectionIcs(injection, treatmentName, reminderHour, new Date(), twoPens)], {
     type: 'text/calendar;charset=utf-8',
   })
   // Android : enregistré puis ouvert dans l'appli d'agenda

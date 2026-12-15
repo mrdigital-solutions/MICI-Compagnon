@@ -12,7 +12,7 @@ import { db } from "../../db/database";
 import { quickWrite } from "../../db/dbHealth";
 import { useI18n } from "../../i18n";
 import {
-  APPOINTMENT_KINDS,
+  APPOINTMENT_GROUPS,
   type Appointment,
   type AppointmentKind,
 } from "../../types";
@@ -56,7 +56,7 @@ function sortKey(a: Appointment): string {
  * Examens et rendez-vous (Premium) : coloscopie, IRM, prise de sang, consultations…
  * Sans Premium, les rendez-vous déjà saisis restent visibles (jamais de données enfermées).
  */
-export function AppointmentsSection() {
+export function AppointmentsSection({ compact = false }: { compact?: boolean }) {
   const { t, tn } = useI18n();
   const premium = usePremium();
   const settings = useLiveQuery(() => db.settings.get("default"), []);
@@ -243,10 +243,14 @@ export function AppointmentsSection() {
               }
               className={`${INPUT} mt-1 font-semibold`}
             >
-              {APPOINTMENT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`appt.kind.${k}`)}
-                </option>
+              {APPOINTMENT_GROUPS.map((group) => (
+                <optgroup key={group.id} label={t(`appt.group.${group.id}`)}>
+                  {group.kinds.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`appt.kind.${k}`)}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>
@@ -321,7 +325,7 @@ export function AppointmentsSection() {
         </form>
       )}
 
-      {records.length === 0 ? (
+      {records.length === 0 || (compact && upcoming.length === 0) ? (
         premium ? (
           <p className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
             {t("appt.empty")}
@@ -341,7 +345,8 @@ export function AppointmentsSection() {
               </ul>
             </div>
           )}
-          {past.length > 0 && (
+          {/* Sur le Calendrier (compact) : seulement les prochains ; l'historique est dans Bilans */}
+          {!compact && past.length > 0 && (
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {t("appt.past")}

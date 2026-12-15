@@ -469,7 +469,7 @@ export function formatReportAsText(report: MedicalReportSummary): string {
   for (const inj of report.doneInjections) {
     const d = formatShortDate(inj.actualDate ?? inj.scheduledDate)
     const details = [
-      inj.site ? getSiteLabel(inj.site) : undefined,
+      inj.site ? getSiteLabel(inj.site, Boolean(inj.site2)) : undefined,
       inj.doseMg > 0 ? `${formatNumber(inj.doseMg)} mg` : undefined,
     ].filter(Boolean)
     lines.push(`  • ${d}${details.length ? ` — ${details.join(', ')}` : ''}`)

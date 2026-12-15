@@ -8,6 +8,7 @@ import {
   subscribePwaInstall,
   type InstallMethod,
 } from '../../utils/pwaInstall'
+import { webDevice } from '../../utils/platform'
 import { RichText } from './RichText'
 
 const DISMISS_KEY = 'mici-install-banner-dismissed-until'
@@ -37,7 +38,6 @@ export function InstallInstructions({ method }: { method: InstallMethod }) {
     return <RichText text={t(isIosDevice() ? 'install.inAppIos' : 'install.inAppOther')} />
   }
   if (method === 'ios') return <RichText text={t('install.ios')} />
-  if (method === 'android') return <RichText text={t('install.android')} />
   return null
 }
 
@@ -53,7 +53,8 @@ export function InstallBanner() {
 
   useEffect(() => subscribePwaInstall(() => setMethod(detectInstallMethod())), [])
 
-  if (method === 'none' || dismissed) return null
+  // Version web sur Android : elle s'arrête, l'installation passe par Google Play (voir PromoBubbles)
+  if (method === 'none' || dismissed || webDevice() === 'android') return null
 
   async function handleCopyLink() {
     try {

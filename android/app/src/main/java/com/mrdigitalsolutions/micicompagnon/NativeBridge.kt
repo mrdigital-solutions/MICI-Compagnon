@@ -75,4 +75,17 @@ class NativeBridge(private val activity: MainActivity) {
     /** Ouvre la gestion de l'abonnement dans Google Play. */
     @JavascriptInterface
     fun manageSubscription() = activity.runOnUiThread { activity.billing.manage(activity) }
+
+    /** Mise à jour Google Play : dernier état connu (voir AppUpdate). */
+    @JavascriptInterface
+    fun updateState(): String = activity.update.state
+
+    @JavascriptInterface
+    fun checkUpdate() = activity.runOnUiThread { activity.update.check() }
+
+    @JavascriptInterface
+    fun startUpdate() = activity.runOnUiThread { activity.update.start() }
+
+    @JavascriptInterface
+    fun installUpdate() = activity.runOnUiThread { activity.update.install() }
 }

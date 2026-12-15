@@ -1,5 +1,6 @@
 import { DONATION_URL } from '../config/support'
 import { isNativeApp } from './native'
+import { detectWebDevice, type WebDevice } from './playMigration'
 
 /**
  * Vrai dans la version Google Play : l'interface est embarquée dans l'APK
@@ -20,19 +21,12 @@ export function donationsAllowed(): boolean {
 /** Politique de confidentialité publique (exigée par Google Play), hébergée sur le site de MR Digital Solutions. */
 export const PRIVACY_URL = 'https://mrdigital-solutions.github.io/confidentialite/mici-compagnon.html'
 
-/** Fiche Google Play de l'appli (bulle d'invitation affichée sur le site web). */
+/** Fiche Google Play de l'appli (invitations affichées sur le site web). */
 export const PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.mrdigitalsolutions.micicompagnon'
 
-/**
- * Bulle Google Play : sur le site web, pour tout le monde sauf iPhone / iPad
- * (pas d'appli iPhone : ces personnes continuent sur le site).
- */
-export function playMigrationAllowed(): boolean {
-  return Boolean(PLAY_STORE_URL) && !isPlayApp() && !isAppleMobile()
-}
-
-/** iPhone / iPad (Safari) : pas de Google Play. */
-export function isAppleMobile(): boolean {
-  return typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
+/** Appareil qui utilise la version web ; `null` dans l'appli Google Play. */
+export function webDevice(): WebDevice | null {
+  if (isPlayApp() || typeof navigator === 'undefined') return null
+  return detectWebDevice(navigator.userAgent, navigator.maxTouchPoints)
 }

@@ -30,6 +30,13 @@ interface MiciNativeApi {
   billing?(action: 'products' | 'buy' | 'refresh', arg: string, reqId: string): void
   /** Ouvre la gestion de l'abonnement dans Google Play */
   manageSubscription?(): void
+  /** Mise à jour Google Play : dernier état connu, les suivants arrivent via window.__miciUpdateChanged */
+  updateState?(): string
+  checkUpdate?(): void
+  /** Demande l'accord puis télécharge en arrière-plan */
+  startUpdate?(): void
+  /** Installe la version téléchargée et relance l'appli */
+  installUpdate?(): void
 }
 
 declare global {
@@ -38,6 +45,7 @@ declare global {
     __miciNotifResult?: (state: string) => void
     __miciBillingResult?: (reqId: string, result: unknown) => void
     __miciPremiumChanged?: (active: boolean) => void
+    __miciUpdateChanged?: (status: string, percent: number) => void
   }
 }
 

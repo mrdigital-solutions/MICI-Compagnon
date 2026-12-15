@@ -284,7 +284,7 @@ export function ReportTab() {
                   </span>
                   <span className="text-slate-500 dark:text-slate-400">
                     {inj.site
-                      ? getSiteLabel(inj.site)
+                      ? getSiteLabel(inj.site, Boolean(inj.site2))
                       : inj.doseMg > 0
                         ? `${formatNumber(inj.doseMg)} mg`
                         : ''}

@@ -12,16 +12,35 @@ import {
   type BubbleTrigger,
 } from '../../utils/bubbleSchedule'
 import { trackEvent } from '../../utils/analytics'
-import { donationsAllowed, playMigrationAllowed } from '../../utils/platform'
+import {
+  readSnoozedDay,
+  shouldShowUpdate,
+  snoozeUpdate,
+  useAppUpdate,
+  type UpdateStatus,
+} from '../../utils/appUpdate'
+import { getTodayKey } from '../../utils/dateUtils'
+import { donationsAllowed, webDevice } from '../../utils/platform'
 import {
   loadPlayMigrationState,
   markPlayMigrationAnswer,
   markPlayMigrationShown,
+  markWebContinuesSeen,
   savePlayMigrationState,
   shouldShowPlayMigration,
+  wasWebContinuesSeen,
   type PlayMigrationAnswer,
 } from '../../utils/playMigration'
+import { openPaywall, premiumEnabled } from '../../utils/premium'
+import {
+  currentTrialNotice,
+  markTrialNoticeSeen,
+  type TrialNotice,
+} from '../../utils/trialNotices'
 import { PlayMigrationBubble } from './PlayMigrationBubble'
+import { TrialBubble } from './TrialBubble'
+import { UpdateBubble } from './UpdateBubble'
+import { WebContinuesBubble } from './WebContinuesBubble'
 import { FeedbackBubble } from './FeedbackBubble'
 import { SupportBetaBubble } from './SupportBetaBubble'
 
@@ -50,6 +69,10 @@ interface PromoBubblesProps {
 export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubblesProps) {
   const [bubble, setBubble] = useState<{ kind: BubbleKind; variant: BubbleTrigger } | null>(null)
   const [playBubble, setPlayBubble] = useState(false)
+  const [trialNotice, setTrialNotice] = useState<TrialNotice | null>(null)
+  const [continuesBubble, setContinuesBubble] = useState<'apple' | 'computer' | null>(null)
+  const update = useAppUpdate()
+  const [closedUpdate, setClosedUpdate] = useState<UpdateStatus | null>(null)
   const blockedRef = useRef(blocked)
   const wasBlockedRef = useRef(blocked)
 
@@ -59,23 +82,45 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
   }, [blocked])
 
   useEffect(() => {
-    if (loaded) ensureBubbleState(existingUser)
+    if (!loaded) return
+    ensureBubbleState(existingUser)
+    // Nouvelle personne : « rien ne change » ne la concerne pas
+    if (!existingUser) markWebContinuesSeen()
   }, [loaded, existingUser])
 
   const tryShow = useCallback((trigger: BubbleTrigger) => {
     if (shownThisSession || blockedRef.current) return
     const now = Date.now()
-    // L'appli Google Play passe avant tout le reste (site web, hors iPhone) : elle attend
+    // Appli Google Play : les messages de l'essai gratuit (bienvenue, fin proche, fin) passent avant
+    if (trigger === 'open' && premiumEnabled()) {
+      const notice = currentTrialNotice(now)
+      if (notice) {
+        shownThisSession = true
+        markTrialNoticeSeen(notice)
+        trackEvent(`trial-${notice}-shown`, `Essai gratuit : ${notice}`)
+        setTrialNotice(notice)
+        return
+      }
+    }
+    const device = webDevice()
+    // Version web sur Android : le passage à Google Play remplace toutes les autres bulles. Il attend
     // seulement que la fenêtre « aujourd'hui » soit fermée, même dès la première ouverture.
-    if (trigger === 'open' && playMigrationAllowed()) {
+    if (device === 'android') {
+      if (trigger !== 'open') return
       const playState = loadPlayMigrationState()
       if (shouldShowPlayMigration(playState, now)) {
         shownThisSession = true
         savePlayMigrationState(markPlayMigrationShown(playState, now))
         trackEvent('bubble-play-shown', 'Bulle Google Play : affichée')
         setPlayBubble(true)
-        return
       }
+      return
+    }
+    if (trigger === 'open' && device && !wasWebContinuesSeen()) {
+      shownThisSession = true
+      markWebContinuesSeen()
+      setContinuesBubble(device)
+      return
     }
     if (wasBlockedRef.current) return
     const state = loadBubbleState()
@@ -122,7 +167,47 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
     setPlayBubble(false)
   }
 
+  if (trialNotice) {
+    return (
+      <TrialBubble
+        notice={trialNotice}
+        onClose={() => setTrialNotice(null)}
+        onPremium={() => {
+          setTrialNotice(null)
+          openPaywall('settings')
+        }}
+      />
+    )
+  }
   if (playBubble) return <PlayMigrationBubble onAnswer={handlePlayAnswer} />
+  if (continuesBubble) {
+    return <WebContinuesBubble device={continuesBubble} onClose={() => setContinuesBubble(null)} />
+  }
+  // Mise à jour Google Play : dès qu'elle est connue, à l'ouverture ou pendant l'utilisation
+  const updateVisible =
+    ready &&
+    !blocked &&
+    shouldShowUpdate({
+      status: update.status,
+      snoozedDay: readSnoozedDay(),
+      today: getTodayKey(),
+      closedStatus: closedUpdate,
+    })
+  if (updateVisible) {
+    return (
+      <UpdateBubble
+        update={update}
+        onStart={() => {
+          snoozeUpdate(getTodayKey())
+          setClosedUpdate(update.status)
+        }}
+        onClose={() => {
+          if (update.status === 'available') snoozeUpdate(getTodayKey())
+          setClosedUpdate(update.status)
+        }}
+      />
+    )
+  }
   if (!bubble) return null
   if (bubble.kind === 'feedback') {
     return <FeedbackBubble onAnswer={(answer) => handleAnswer('feedback', answer)} />

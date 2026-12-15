@@ -1,11 +1,21 @@
 import { Syringe, X } from 'lucide-react'
 import { useState } from 'react'
-import { getAllowedSites, getNextRecommendedSite, markInjectionDone } from '../../db/database'
+import {
+  getAllowedSites,
+  getNextRecommendedSite,
+  getPairedSite,
+  markInjectionDone,
+} from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
 import { useI18n } from '../../i18n'
 import { displayTreatment } from '../../i18n/dataLabels'
 import { SaveError } from '../Common/SaveError'
-import type { InjectionRecord, InjectionSite, InjectionZonePreference } from '../../types'
+import {
+  INJECTION_SITES,
+  type InjectionRecord,
+  type InjectionSite,
+  type InjectionZonePreference,
+} from '../../types'
 import { signalUsefulMoment } from '../../utils/bubbleSchedule'
 import { getTodayKey } from '../../utils/dateUtils'
 import { isOralTreatment } from '../../utils/treatment'
@@ -16,6 +26,8 @@ interface ConfirmInjectionModalProps {
   treatmentName: string
   lastSite?: InjectionSite
   zonePreference?: InjectionZonePreference
+  /** 2 : la dose se fait avec 2 stylos, un de chaque côté d'une même zone */
+  pensPerDose?: 1 | 2
   onClose: () => void
 }
 
@@ -24,10 +36,12 @@ export function ConfirmInjectionModal({
   treatmentName,
   lastSite,
   zonePreference,
+  pensPerDose,
   onClose,
 }: ConfirmInjectionModalProps) {
   const { t } = useI18n()
   const oral = isOralTreatment(treatmentName)
+  const pair = !oral && pensPerDose === 2
   // Le site prévu est gardé seulement s'il fait partie des zones choisies
   const plannedSiteAllowed =
     injection.site !== undefined &&
@@ -35,7 +49,11 @@ export function ConfirmInjectionModal({
   const recommendedSite =
     plannedSiteAllowed && injection.site
       ? injection.site
-      : getNextRecommendedSite(lastSite, zonePreference)
+      : getNextRecommendedSite(lastSite, zonePreference, pair)
+  // Avec 2 stylos : une paire par zone (cuisses / ventre), repérée par son côté gauche
+  const pairZones = INJECTION_SITES.filter(
+    (s) => s.side === 'Gauche' && getAllowedSites(zonePreference).some((a) => a.zone === s.zone),
+  )
   const [site, setSite] = useState<InjectionSite>(recommendedSite)
   const [actualDate, setActualDate] = useState<string>(getTodayKey())
   const [notes, setNotes] = useState<string>('')
@@ -52,6 +70,7 @@ export function ConfirmInjectionModal({
         markInjectionDone({
           injectionId: injection.id!,
           site: oral ? undefined : site,
+          site2: pair ? getPairedSite(site) : undefined,
           actualDate,
           notes,
         }),
@@ -111,11 +130,47 @@ export function ConfirmInjectionModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                 {t('confirm.site')}
               </label>
-              <InjectionSiteSelector
-                value={site}
-                recommendedSite={recommendedSite}
-                onChange={setSite}
-              />
+              {pair ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                    {pairZones.map((s) => {
+                      const selected = INJECTION_SITES.find((x) => x.id === site)?.zone === s.zone
+                      const recommended =
+                        INJECTION_SITES.find((x) => x.id === recommendedSite)?.zone === s.zone
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setSite(s.id)}
+                          className={`py-2.5 px-2 rounded-xl border-2 text-xs font-semibold transition-all ${
+                            selected
+                              ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
+                              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {t(s.zone === 'Cuisse' ? 'site.pair.cuisse' : 'site.pair.ventre')}
+                          {recommended && (
+                            <span className="block text-[10px] font-bold text-teal-600 dark:text-teal-400">
+                              {t('confirm.recommended')}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('confirm.pairHint')}
+                  </p>
+                </>
+              ) : (
+                <InjectionSiteSelector
+                  value={site}
+                  recommendedSite={recommendedSite}
+                  onChange={setSite}
+                />
+              )}
             </div>
           )}
 

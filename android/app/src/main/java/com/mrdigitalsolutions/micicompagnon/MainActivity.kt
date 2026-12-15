@@ -15,6 +15,8 @@ import android.widget.FrameLayout
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,6 +40,20 @@ class MainActivity : ComponentActivity() {
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
         fileCallback = null
+    }
+
+    /** Refus de la demande de Google Play : rien à faire, la proposition reviendra plus tard. */
+    private val askUpdate: ActivityResultLauncher<IntentSenderRequest> = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        update.check()
+    }
+    val update: AppUpdate by lazy {
+        AppUpdate(this, askUpdate) { state, percent ->
+            runOnUiThread {
+                if (::web.isInitialized) {
+                    web.evaluateJavascript("window.__miciUpdateChanged && window.__miciUpdateChanged('$state', $percent)", null)
+                }
+            }
+        }
     }
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -128,6 +144,12 @@ class MainActivity : ComponentActivity() {
         if (::web.isInitialized) web.evaluateJavascript("window.dispatchEvent(new Event('focus'))", null)
         // Abonnement résilié ou acheté ailleurs : relire les achats Google Play
         lifecycleScope.launch { runCatching { billing.refresh() } }
+        update.check()
+    }
+
+    override fun onDestroy() {
+        update.release()
+        super.onDestroy()
     }
 
     /**

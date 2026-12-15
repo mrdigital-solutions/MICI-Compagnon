@@ -38,7 +38,9 @@ export function buildTodayEvents(
       }),
       detail: oral
         ? undefined
-        : t('todayEvents.site', { site: getSiteLabel(nextPlanned.site) }),
+        : t('todayEvents.site', {
+            site: getSiteLabel(nextPlanned.site, settings.pensPerDose === 2),
+          }),
     })
   }
 

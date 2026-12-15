@@ -15,7 +15,13 @@ import {
 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
-import { db, getNextRecommendedSite, getSiteLabel } from '../../db/database'
+import {
+  db,
+  getNextRecommendedSite,
+  getPairedSite,
+  getSiteLabel,
+  usesTwoPens,
+} from '../../db/database'
 import { quickWrite } from '../../db/dbHealth'
 import { formatNumber, useI18n } from '../../i18n'
 import { displayShiftReason, displayTreatment } from '../../i18n/dataLabels'
@@ -34,6 +40,7 @@ import { downloadInjectionIcs } from '../../utils/icsCalendar'
 import { isOralTreatment } from '../../utils/treatment'
 import { RichText } from '../Common/RichText'
 import { WellnessTipTicker } from '../Wellness/WellnessTipTicker'
+import { AppointmentsSection } from '../Labs/AppointmentsSection'
 import { ConfirmInjectionModal } from './ConfirmInjectionModal'
 import { ShiftInjectionModal } from './ShiftInjectionModal'
 
@@ -114,6 +121,12 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
     }).length
   }, [dailyEntries, viewYear, viewMonth])
 
+  // Jours avec un examen ou un rendez-vous (repère sur la grille du mois)
+  const appointmentDates = useMemo(
+    () => new Set((settings.appointments ?? []).map((a) => a.date)),
+    [settings.appointments],
+  )
+
   const secondaryDates = useMemo(() => {
     const set = new Set<string>()
     if (
@@ -162,9 +175,13 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
   const oral = isOralTreatment(settings.treatmentName)
   const treatment = displayTreatment(settings.treatmentName)
   const daysUntilNext = nextPlanned ? diffDays(today, nextPlanned.scheduledDate) : null
+  const twoPens = !oral && usesTwoPens(settings)
   const recommendedSite =
     nextPlanned?.site ??
-    getNextRecommendedSite(settings.lastInjectionSite, settings.injectionZones)
+    getNextRecommendedSite(settings.lastInjectionSite, settings.injectionZones, twoPens)
+  const pairedRecommended = twoPens ? getPairedSite(recommendedSite) : undefined
+  // Stock bas : moins d'une prise en réserve (1 stylo, ou 2 quand la dose en demande 2)
+  const lowStockLimit = twoPens ? 2 : 1
 
   async function adjustStock(delta: number) {
     const current = settings.penStock ?? 0
@@ -224,7 +241,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
             {!oral && (
               <p className="text-slate-600 dark:text-slate-300 mt-0.5">
                 <RichText
-                  text={t('calendar.siteAdvice', { site: getSiteLabel(recommendedSite) })}
+                  text={t('calendar.siteAdvice', { site: getSiteLabel(recommendedSite, twoPens) })}
                 />
               </p>
             )}
@@ -273,7 +290,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                 </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {INJECTION_SITES.map((s) => {
-                    const isRec = s.id === recommendedSite
+                    const isRec = s.id === recommendedSite || s.id === pairedRecommended
                     return (
                       <div
                         key={s.id}
@@ -313,7 +330,12 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
               <button
                 type="button"
                 onClick={() =>
-                  downloadInjectionIcs(nextPlanned, settings.treatmentName, settings.reminderHour)
+                  downloadInjectionIcs(
+                    nextPlanned,
+                    settings.treatmentName,
+                    settings.reminderHour,
+                    twoPens,
+                  )
                 }
                 className="mt-2.5 w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 dark:bg-slate-800/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors"
               >
@@ -330,7 +352,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                     {t('calendar.stock')}{' '}
                     <strong
                       className={`text-sm font-extrabold ${
-                        (settings.penStock ?? 0) <= 1
+                        (settings.penStock ?? 0) <= lowStockLimit
                           ? 'text-amber-600 dark:text-amber-400'
                           : 'text-slate-900 dark:text-white'
                       }`}
@@ -338,7 +360,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                       {tn('calendar.pens', settings.penStock ?? 0)}
                     </strong>
                   </span>
-                  {settings.penStock !== undefined && settings.penStock <= 1 && (
+                  {settings.penStock !== undefined && settings.penStock <= lowStockLimit && (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
                       {t('calendar.pharmacy')}
                     </span>
@@ -474,6 +496,9 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
             </section>
           )}
 
+          {/* Examens et rendez-vous (Premium pour ajouter ; les deux champs ci-dessus restent gratuits) */}
+          <AppointmentsSection compact />
+
           {/* Recent Injection History */}
           {recentHistory.length > 0 && (
             <section className="rounded-3xl bg-white/80 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
@@ -509,7 +534,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                           {inj.status === 'done'
                             ? inj.site
-                              ? getSiteLabel(inj.site)
+                              ? getSiteLabel(inj.site, Boolean(inj.site2))
                               : t('calendar.doseConfirmed')
                             : inj.shiftReason
                               ? displayShiftReason(inj.shiftReason)
@@ -593,6 +618,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
               const hasPlanned = dayInjections.some((i) => i.status === 'planned')
               const hasShifted = dayInjections.some((i) => i.status === 'shifted')
               const hasSecondary = secondaryDates.has(cell.dateKey)
+              const hasAppointment = appointmentDates.has(cell.dateKey)
 
               return (
                 <button
@@ -638,6 +664,12 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                         className="w-2.5 h-2.5 rounded-full bg-amber-500"
                       />
                     )}
+                    {hasAppointment && (
+                      <span
+                        title={t('calendar.dot.appointment')}
+                        className="w-2.5 h-2.5 rounded-[3px] bg-violet-500"
+                      />
+                    )}
                     {entry && (
                       <span
                         title={t('calendar.dot.entry')}
@@ -671,6 +703,12 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />{' '}
               {t('calendar.legend.flare')}
             </span>
+            {appointmentDates.size > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-[3px] bg-violet-500" />{' '}
+                {t('calendar.legend.appointment')}
+              </span>
+            )}
           </div>
         </section>
       </div>
@@ -681,6 +719,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
           treatmentName={settings.treatmentName}
           lastSite={settings.lastInjectionSite}
           zonePreference={settings.injectionZones}
+          pensPerDose={settings.pensPerDose}
           onClose={() => setConfirmTarget(null)}
         />
       )}

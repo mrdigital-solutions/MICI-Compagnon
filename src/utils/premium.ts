@@ -1,17 +1,28 @@
 /**
- * MICI Premium (version Google Play uniquement).
+ * MICI Premium : achats Google Play dans l'appli Android, Stripe dans l'application web.
  *
  * Règle d'or : Premium n'enferme jamais les données. Tout ce qui a été saisi reste sur le
  * téléphone, inclus dans la sauvegarde, et redevient visible dès que Premium est actif.
  * Premium ouvre seulement des fonctions (import PDF, courbes, rapport PDF, historique complet,
  * déclencheurs alimentaires, examens et rendez-vous).
  *
- * Sur la version web, tout reste ouvert.
+ * Sur la version web, tout reste ouvert tant que le paiement Stripe n'est pas activé (webPremium.ts).
  */
 import { useSyncExternalStore } from 'react'
 import { addDays, getTodayKey } from './dateUtils'
 import { getNative } from './native'
 import { isPlayApp } from './platform'
+import { getLanguage } from '../i18n'
+import {
+  checkWebPurchase,
+  fetchWebOffers,
+  needsWebCheck,
+  openWebPortal,
+  startWebCheckout,
+  takeCheckoutReturn,
+  webLicenseActive,
+  webPremiumEnabled,
+} from './webPremium'
 
 /** Nombre de jours d'historique du journal visibles sans Premium. */
 export const FREE_HISTORY_DAYS = 30
@@ -50,7 +61,7 @@ export interface PurchaseResult {
 const DEV_KEY = 'mici_premium_dev'
 
 function devSimulation(): boolean {
-  return import.meta.env.DEV && !getNative()
+  return import.meta.env.DEV && !getNative() && !webPremiumEnabled()
 }
 
 function readDevPremium(): boolean {
@@ -74,9 +85,9 @@ function writeDevPremium(active: boolean): void {
 // État Premium partagé
 // ---------------------------------------------------------------------------
 
-/** Premium a-t-il un sens ici ? (uniquement dans l'appli Google Play) */
+/** Premium a-t-il un sens ici ? (appli Google Play, ou web quand le paiement Stripe est activé) */
 export function premiumEnabled(): boolean {
-  return isPlayApp()
+  return isPlayApp() || webPremiumEnabled()
 }
 
 // ---------------------------------------------------------------------------
@@ -123,11 +134,12 @@ function readPurchased(): boolean {
       return false
     }
   }
+  if (webPremiumEnabled()) return webLicenseActive()
   return devSimulation() ? readDevPremium() : false
 }
 
 // ---------------------------------------------------------------------------
-// Essai de 10 jours : à la première ouverture de l'appli Google Play, tout est ouvert pendant
+// Essai de 10 jours : à la première ouverture avec Premium (appli Google Play ou web), tout est ouvert pendant
 // 10 jours, sans carte bancaire ni abonnement caché. Ensuite, les fonctions Premium sont floutées
 // (les données restent visibles). La date de début reste sur l'appareil, hors de la base de
 // données : restaurer une sauvegarde ne relance pas l'essai.
@@ -157,7 +169,7 @@ function trialActive(now = Date.now()): boolean {
   return end !== null && now < end
 }
 
-/** Démarre l'essai à la première ouverture de l'appli Play (une seule fois par installation). */
+/** Démarre l'essai à la première ouverture avec Premium (une seule fois par installation). */
 function startTrialIfNeeded(now = Date.now()): void {
   if (!premiumEnabled() || trialStart() !== null) return
   try {
@@ -220,12 +232,25 @@ if (typeof window !== 'undefined') {
   scheduleTrialExpiry()
   // Appli restée en arrière-plan : l'état est revérifié au retour
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') setActive(readPurchased())
+    if (document.visibilityState !== 'visible') return
+    setActive(readPurchased())
+    void syncWebPremium()
   })
 }
 
 if (typeof window !== 'undefined') {
   window.__miciPremiumChanged = (value) => setActive(Boolean(value))
+}
+
+/** Application web : paiement qui vient d'être fait, renouvellement ou résiliation. */
+async function syncWebPremium(): Promise<void> {
+  if (!needsWebCheck()) return
+  try {
+    await checkWebPurchase()
+    setActive(readPurchased())
+  } catch {
+    // Hors connexion : on garde l'état connu, nouvel essai à la prochaine ouverture
+  }
 }
 
 function subscribe(listener: () => void): () => void {
@@ -328,6 +353,19 @@ export function yearlySavingPercent(offers: PremiumOffer[]): number {
 }
 
 export async function fetchOffers(): Promise<PremiumOffer[]> {
+  if (webPremiumEnabled()) {
+    const offers = await fetchWebOffers()
+    return sortOffers(
+      offers.map(({ offre, centimes, devise }) => ({
+        plan: offre,
+        price: new Intl.NumberFormat(getLanguage(), { style: 'currency', currency: devise }).format(centimes / 100),
+        priceMicros: centimes * 10_000,
+        currency: devise,
+        period: offre === 'monthly' ? 'P1M' : offre === 'yearly' ? 'P1Y' : '',
+        trialDays: 0,
+      })),
+    )
+  }
   if (devSimulation()) {
     return [
       { plan: 'monthly', price: '1,99 € (test)', priceMicros: 1_990_000, period: 'P1M', trialDays: 0 },
@@ -340,6 +378,11 @@ export async function fetchOffers(): Promise<PremiumOffer[]> {
 }
 
 export async function buyPremium(plan: string): Promise<PurchaseResult> {
+  if (webPremiumEnabled()) {
+    await startWebCheckout(plan, getLanguage())
+    // La page Stripe remplace l'appli ; si la personne revient en arrière, rien n'est en cours
+    return { cancelled: true }
+  }
   if (devSimulation()) {
     writeDevPremium(true)
     setActive(true)
@@ -352,6 +395,11 @@ export async function buyPremium(plan: string): Promise<PurchaseResult> {
 
 /** Relit les achats (bouton « Restaurer mes achats »). */
 export async function refreshPremium(): Promise<boolean> {
+  if (webPremiumEnabled()) {
+    await checkWebPurchase()
+    setActive(readPurchased())
+    return webLicenseActive()
+  }
   if (devSimulation()) {
     setActive(readDevPremium())
     return active
@@ -361,11 +409,21 @@ export async function refreshPremium(): Promise<boolean> {
   return active
 }
 
-export function manageSubscription(): void {
+export async function manageSubscription(): Promise<void> {
+  if (webPremiumEnabled()) return openWebPortal()
   if (devSimulation()) {
     writeDevPremium(false)
     setActive(false)
     return
   }
   getNative()?.manageSubscription?.()
+}
+
+// ---------------------------------------------------------------------------
+// Démarrage de l'application web : retour de la page Stripe, ou vérification du jour
+// ---------------------------------------------------------------------------
+if (typeof window !== 'undefined' && webPremiumEnabled()) {
+  // La fenêtre Premium montre le résultat (actif, ou en attente de confirmation)
+  if (takeCheckoutReturn() === 'merci') openPaywall('settings')
+  void syncWebPremium()
 }

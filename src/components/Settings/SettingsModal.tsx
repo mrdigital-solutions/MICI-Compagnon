@@ -21,6 +21,7 @@ import {
   DONATION_URL,
 } from '../../config/support'
 import { saveBlob } from '../../utils/native'
+import { webPremiumEnabled } from '../../utils/webPremium'
 import { donationsAllowed, isPlayApp, PRIVACY_URL, webDevice } from '../../utils/platform'
 import { openPaywall, premiumEnabled, usePremium, useTrialDaysLeft } from '../../utils/premium'
 import { CHANGELOG } from '../../config/changelog'
@@ -800,8 +801,11 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                         </p>
                         <ul className="list-disc pl-4 space-y-0.5">
                           {rel.items
-                            .filter((item) => typeof item === 'string' || isPlayApp())
-                            .map((item) => (typeof item === 'string' ? item : item.playOnly))
+                            .flatMap((item) => {
+                              if (typeof item === 'string') return [item]
+                              if ('playOnly' in item) return isPlayApp() ? [item.playOnly] : []
+                              return webPremiumEnabled() ? [item.webOnly] : []
+                            })
                             .map((item) => (
                               <li key={item}>{item}</li>
                             ))}

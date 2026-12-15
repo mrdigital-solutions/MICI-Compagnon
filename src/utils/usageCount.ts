@@ -14,6 +14,8 @@ const ENDPOINT = 'https://mici-stats.mrdigitalsolutions.workers.dev/ping'
 const DAY_KEY = 'mici-count-day'
 const SEEN_KEY = 'mici-count-seen'
 const APP_KEY = 'mici-count-app'
+/** Même clé que dans premium.ts */
+const TRIAL_KEY = 'mici_trial_start'
 
 type Place = 'web' | 'pwa' | 'play'
 
@@ -34,7 +36,9 @@ export function countOpening(): void {
     if (ls.getItem(DAY_KEY) === today) return
     const where = place()
     // Utilisateur d'avant le compteur : il a déjà des données mais aucun repère → pas compté comme nouveau
-    const legacy = !ls.getItem(SEEN_KEY) && ls.length > 0
+    // (le début de l'essai gratuit, écrit dès le chargement de l'appli, ne compte pas comme des données)
+    const ownKeys = ls.getItem(TRIAL_KEY) ? 1 : 0
+    const legacy = !ls.getItem(SEEN_KEY) && ls.length > ownKeys
     const kinds: string[] = [`open_${where}`]
     if (!ls.getItem(SEEN_KEY) && !legacy) kinds.push(`new_${where}`)
     const firstApp = where === 'pwa' && !ls.getItem(APP_KEY) && !legacy

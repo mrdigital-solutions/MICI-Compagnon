@@ -33,6 +33,7 @@ import {
   type PlayMigrationAnswer,
 } from '../../utils/playMigration'
 import { openPaywall, premiumEnabled } from '../../utils/premium'
+import { webPremiumEnabled } from '../../utils/webPremium'
 import { detectInstallMethod } from '../../utils/pwaInstall'
 import {
   currentTrialNotice,
@@ -79,6 +80,9 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
   const [closedUpdate, setClosedUpdate] = useState<UpdateStatus | null>(null)
   const blockedRef = useRef(blocked)
   const wasBlockedRef = useRef(blocked)
+  /** Utilisait-elle déjà l'appli à cette ouverture ? (fixé une fois, avant la fin de la configuration) */
+  const existingAtStart = useRef<boolean | null>(null)
+  const [welcomeExisting, setWelcomeExisting] = useState(false)
 
   useEffect(() => {
     blockedRef.current = blocked
@@ -87,21 +91,23 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
 
   useEffect(() => {
     if (!loaded) return
+    existingAtStart.current ??= existingUser
     ensureBubbleState(existingUser)
-    // Nouvelle personne : « rien ne change » ne la concerne pas
-    if (!existingUser) markWebContinuesSeen()
+    // Nouvelle personne : « rien ne change » ne la concerne pas (ni personne quand Premium arrive)
+    if (!existingUser || webPremiumEnabled()) markWebContinuesSeen()
   }, [loaded, existingUser])
 
   const tryShow = useCallback((trigger: BubbleTrigger) => {
     if (shownThisSession || blockedRef.current) return
     const now = Date.now()
-    // Appli Google Play : les messages de l'essai gratuit (bienvenue, fin proche, fin) passent avant
+    // Appli Google Play, ou Premium web : les messages de l'essai gratuit (bienvenue, fin proche, fin) passent avant
     if (trigger === 'open' && premiumEnabled()) {
       const notice = currentTrialNotice(now)
       if (notice) {
         shownThisSession = true
         markTrialNoticeSeen(notice)
         trackEvent(`trial-${notice}-shown`, `Essai gratuit : ${notice}`)
+        setWelcomeExisting(webPremiumEnabled() && existingAtStart.current === true)
         setTrialNotice(notice)
         return
       }
@@ -190,6 +196,7 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
     return (
       <TrialBubble
         notice={trialNotice}
+        existing={welcomeExisting}
         onClose={() => setTrialNotice(null)}
         onPremium={() => {
           setTrialNotice(null)

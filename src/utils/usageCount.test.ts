@@ -54,6 +54,12 @@ describe('countOpening (compteur sans identifiant)', () => {
     expect(sent()).toEqual([['open_pwa']])
   })
 
+  it("essai gratuit démarré au chargement : la personne est bien comptée comme nouvelle", async () => {
+    localStorage.setItem('mici_trial_start', '1')
+    await run()
+    expect(sent()).toEqual([['open_web', 'new_web']])
+  })
+
   it("n'envoie aucun identifiant", async () => {
     await run()
     const body = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string

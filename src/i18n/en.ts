@@ -888,7 +888,7 @@ export const en: Dictionary = {
   'premium.error': 'The payment did not go through. Please try again in a moment.',
   'premium.thanks': 'Thank you! Premium is on.',
   'premium.free':
-    'Always free: calendar and reminders, site rotation, daily journal, notes and questions, emergency card, breathing, vaccines and backup.',
+    'Always free: calendar and reminders, site rotation, daily journal, emergency card, breathing, vaccines and backup.',
   'premium.feature.labImport': 'Lab report PDF import',
   'premium.feature.labImport.desc': 'Values are read automatically from the lab PDF.',
   'premium.feature.labCharts': 'Lab charts',
@@ -941,6 +941,31 @@ export const en: Dictionary = {
   'premium.codeApply': 'Apply',
   'premium.codeOk': 'Code accepted: Premium is active for 30 days on this phone.',
   'premium.codeBad': 'This code is not valid.',
+  // Premium payé par Stripe (application web)
+  'premium.web.restore': "I have already paid",
+  'premium.web.restoreText': "Enter the email address you paid with: you will receive a code to get Premium back on this device.",
+  'premium.web.emailPlaceholder': "Payment email",
+  'premium.web.sendCode': "Get a code",
+  'premium.web.codeSent': "If there is a Premium purchase for {email}, a code has just been sent there. It is valid for 10 minutes (check your spam folder too).",
+  'premium.web.changeEmail': "Change address or request another code",
+  'premium.web.badEmail': "This email address is not valid.",
+  'premium.web.badCode': "This code is wrong or has expired.",
+  'premium.web.wait': "A code was just requested. Please wait a minute.",
+  'premium.web.manage': "Manage or cancel my subscription",
+  'premium.web.manageError': "The management page cannot be opened right now. Check your connection and try again.",
+  'premium.web.renewsOn': "Next renewal on {date}.",
+  'premium.web.endsOn': "Cancelled: Premium stays active until {date}.",
+  'premium.web.lifetime': "Lifetime access, no subscription.",
+  'premium.web.legal': "Secure payment by Stripe. Auto-renewing subscription, cancel anytime right here. Without Premium, your data stays on your device and in your backups.",
+  'premium.web.legalLifetime': "Secure one-time payment by Stripe, no subscription. Your data stays on your device and in your backups.",
+  'premium.web.terms': 'Terms of sale',
+  'premium.web.consent':
+    'By paying, you request immediate access and waive the right of withdrawal: the payment is not refunded.',
+  'premium.web.termsUrl': 'https://mici.mrdigitalsolutions.fr/terms.html',
+  // Essai sur le web, pour les personnes qui utilisaient déjà l’application
+  'trial.existing.title': "New: Premium",
+  'trial.existing.subtitle': "You keep everything for free for {days} days",
+  'trial.existing.text': "Until now, everything here was free. To keep the app going and improving, some features are becoming Premium, as in the Android app. Nothing changes for {days} days. After that, these features will be blurred:",
 
   // Trigger foods
   'journal.viewFoods': 'Foods',

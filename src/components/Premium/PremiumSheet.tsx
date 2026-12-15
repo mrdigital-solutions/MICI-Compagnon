@@ -29,6 +29,9 @@ import {
   type PremiumFeature,
   type PremiumOffer,
 } from '../../utils/premium'
+import { webLicense, webPremiumEnabled } from '../../utils/webPremium'
+import { formatDate, toDateKey } from '../../utils/dateUtils'
+import { WebRestore } from './WebRestore'
 
 const FEATURES: { id: PremiumFeature; icon: LucideIcon }[] = [
   { id: 'labImport', icon: FileUp },
@@ -45,7 +48,7 @@ type Status =
   | { kind: 'buying' }
   | { kind: 'message'; key: TranslationKey; tone: 'ok' | 'warn' }
 
-/** Fenêtre Premium : fonctions, offres Google Play, restauration et gestion de l'abonnement. */
+/** Fenêtre Premium : fonctions, offres (Google Play ou Stripe), restauration et gestion de l'abonnement. */
 export function PremiumSheet() {
   const feature = usePaywall()
   if (!feature) return null
@@ -57,6 +60,8 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
   const trialDays = useTrialDaysLeft()
   // Pendant l'essai gratuit, tout est ouvert mais rien n'est encore payé : les offres restent visibles
   const premium = usePremium() && trialDays === 0
+  const web = webPremiumEnabled()
+  const license = web && premium ? webLicense() : null
   const [offers, setOffers] = useState<PremiumOffer[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [selected, setSelected] = useState<string>('yearly')
@@ -103,6 +108,16 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
       else setStatus({ kind: 'message', key: 'premium.error', tone: 'warn' })
     } catch {
       setStatus({ kind: 'message', key: 'premium.error', tone: 'warn' })
+    }
+  }
+
+  async function handleManage() {
+    setStatus({ kind: 'buying' })
+    try {
+      await manageSubscription()
+      setStatus({ kind: 'idle' })
+    } catch {
+      setStatus({ kind: 'message', key: 'premium.web.manageError', tone: 'warn' })
     }
   }
 
@@ -198,13 +213,30 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
                 <Check className="w-4 h-4 shrink-0" />
                 {t('premium.active')}
               </p>
-              <button
-                type="button"
-                onClick={manageSubscription}
-                className="w-full py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold"
-              >
-                {t('premium.manage')}
-              </button>
+              {license && (
+                <p className="text-xs text-center text-slate-500 dark:text-slate-400">
+                  {license.until === null
+                    ? t('premium.web.lifetime')
+                    : t(license.renews ? 'premium.web.renewsOn' : 'premium.web.endsOn', {
+                        date: formatDate(toDateKey(new Date(license.until)), {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        }),
+                      })}
+                </p>
+              )}
+              {/* Achat à vie sur le web : rien à gérer ni à résilier */}
+              {license?.until !== null && (
+                <button
+                  type="button"
+                  onClick={() => void handleManage()}
+                  disabled={status.kind === 'buying'}
+                  className="w-full py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold"
+                >
+                  {t(web ? 'premium.web.manage' : 'premium.manage')}
+                </button>
+              )}
             </>
           ) : offers === null && !loadFailed ? (
             <p className="flex items-center justify-center gap-2 py-6 text-xs text-slate-500">
@@ -280,7 +312,21 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
                 {ctaLabel}
               </button>
               <p className="text-[10px] leading-snug text-slate-500 dark:text-slate-400 text-center">
-                {t('premium.legal')}
+                {t(web ? (selected === 'lifetime' ? 'premium.web.legalLifetime' : 'premium.web.legal') : 'premium.legal')}
+                {web && (
+                  <>
+                    {' '}
+                    {t('premium.web.consent')}{' '}
+                    <a
+                      href={t('premium.web.termsUrl')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {t('premium.web.terms')}
+                    </a>
+                  </>
+                )}
               </p>
             </>
           )}
@@ -298,7 +344,7 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
             </p>
           )}
 
-          {!premium && (
+          {!premium && !web && (
             <button
               type="button"
               onClick={() => void handleRestore()}
@@ -310,6 +356,7 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
           )}
 
           {!premium &&
+            !web &&
             (codeOpen ? (
               <form onSubmit={(e) => void handleCode(e)} className="flex gap-2">
                 <input
@@ -337,6 +384,8 @@ function PremiumSheetContent({ highlight }: { highlight?: PremiumFeature }) {
                 {t('premium.haveCode')}
               </button>
             ))}
+
+          {!premium && web && <WebRestore />}
 
           <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 text-center border-t border-slate-200/70 dark:border-slate-800 pt-3">
             {t('premium.free')}

@@ -904,7 +904,7 @@ export const fr = {
   'premium.error': "Le paiement n'a pas abouti. Réessayez dans un instant.",
   'premium.thanks': 'Merci ! Premium est activé.',
   'premium.free':
-    'Toujours gratuit : calendrier et rappels, rotation des sites, journal du jour, notes et questions, carte urgence, respiration, vaccins et sauvegarde.',
+    'Toujours gratuit : calendrier et rappels, rotation des sites, journal du jour, carte urgence, respiration, vaccins et sauvegarde.',
   'premium.feature.labImport': 'Import des bilans PDF',
   'premium.feature.labImport.desc': 'Les valeurs sont lues automatiquement dans le PDF du laboratoire.',
   'premium.feature.labCharts': 'Courbes des bilans',
@@ -958,6 +958,31 @@ export const fr = {
   'premium.codeApply': 'Valider',
   'premium.codeOk': 'Code accepté : Premium est actif pendant 30 jours sur ce téléphone.',
   'premium.codeBad': "Ce code n'est pas valide.",
+  // Premium payé par Stripe (application web)
+  'premium.web.restore': "J'ai déjà payé",
+  'premium.web.restoreText': "Indiquez l'adresse e-mail utilisée pour payer : vous recevrez un code pour retrouver Premium sur cet appareil.",
+  'premium.web.emailPlaceholder': "E-mail de paiement",
+  'premium.web.sendCode': "Recevoir un code",
+  'premium.web.codeSent': "Si un achat Premium existe pour {email}, un code vient d'y être envoyé. Il est valable 10 minutes (regardez aussi les indésirables).",
+  'premium.web.changeEmail': "Changer d’adresse ou demander un autre code",
+  'premium.web.badEmail': "Cette adresse e-mail n'est pas valable.",
+  'premium.web.badCode': "Ce code n'est pas bon, ou il a expiré.",
+  'premium.web.wait': "Un code vient déjà d’être demandé. Attendez une minute.",
+  'premium.web.manage': "Gérer ou résilier mon abonnement",
+  'premium.web.manageError': "La page de gestion ne s'ouvre pas pour le moment. Vérifiez votre connexion et réessayez.",
+  'premium.web.renewsOn': "Prochain renouvellement le {date}.",
+  'premium.web.endsOn': "Résilié : Premium reste actif jusqu’au {date}.",
+  'premium.web.lifetime': "Accès à vie, sans abonnement.",
+  'premium.web.legal': "Paiement sécurisé par Stripe. Abonnement renouvelé automatiquement, résiliable à tout moment ici même. Sans Premium, vos données restent sur votre appareil et dans vos sauvegardes.",
+  'premium.web.legalLifetime': "Paiement sécurisé par Stripe, une seule fois, sans abonnement. Vos données restent sur votre appareil et dans vos sauvegardes.",
+  'premium.web.terms': 'Conditions de vente',
+  'premium.web.consent':
+    "En payant, vous demandez l'accès immédiat et renoncez au droit de rétractation : le paiement n'est pas remboursé.",
+  'premium.web.termsUrl': 'https://mici.mrdigitalsolutions.fr/cgv.html',
+  // Essai sur le web, pour les personnes qui utilisaient déjà l’application
+  'trial.existing.title': "Du nouveau : MICI Premium",
+  'trial.existing.subtitle': "Vous gardez tout gratuitement pendant {days} jours",
+  'trial.existing.text': "Jusqu'ici, tout était gratuit ici. Pour faire vivre et améliorer l'application, certaines fonctions passent en Premium, comme dans l'appli Android. Rien ne change pendant {days} jours. Ensuite, ces fonctions seront floutées :",
 
   // Aliments déclencheurs
   'journal.viewFoods': 'Aliments',

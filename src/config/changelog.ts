@@ -2,8 +2,8 @@ import type { Language } from '../i18n'
 
 export interface Release {
   version: string
-  /** `playOnly` : phrase qui n'a de sens que dans l'appli Google Play */
-  items: (string | { playOnly: string })[]
+  /** `playOnly` / `webOnly` : phrase propre à l'appli Google Play, ou à l'application web */
+  items: (string | { playOnly: string } | { webOnly: string })[]
 }
 
 /** Nouveautés, de la plus récente à la plus ancienne. Toute version existe dans les deux langues. */
@@ -13,6 +13,7 @@ export const CHANGELOG: Record<Language, Release[]> = {
       version: '1.0.1 — déc. 2026',
       items: [
         { playOnly: 'Essai gratuit de 10 jours : à la première ouverture, tout est accessible sans rien payer. Ensuite, seules les fonctions Premium sont floutées ; vos données restent visibles.' },
+        { webOnly: 'Nouveau sur iPhone, iPad et ordinateur : MICI Premium (facultatif), avec 10 jours pour tout essayer sans rien payer. Ensuite, seules les fonctions Premium sont floutées ; vos données sont conservées.' },
         'Nouveau : mode « 2 stylos par prise » (Paramètres), pour injecter dans les deux cuisses (ou des deux côtés du ventre). Le stock baisse de 2 à chaque prise.',
         'Nouveau : les examens et rendez-vous sont aussi sur le Calendrier, avec un repère sur le mois.',
         'Nouveau : plus de spécialistes (rhumatologue, dermatologue, ophtalmologue, proctologue, nutritionniste, psychologue).',
@@ -36,6 +37,7 @@ export const CHANGELOG: Record<Language, Release[]> = {
       version: '1.0.1 — Dec 2026',
       items: [
         { playOnly: 'Free 10-day trial: on first launch, everything is unlocked and there is nothing to pay. After that, only Premium features are blurred; your data stays visible.' },
+        { webOnly: 'New on iPhone, iPad and computer: Premium (optional), with 10 days to try everything with nothing to pay. After that, only Premium features are blurred; your data is kept.' },
         'New: "2 pens per dose" mode (Settings), to inject in both thighs (or both sides of the abdomen). Your stock goes down by 2 each dose.',
         'New: tests and appointments are also on the Calendar, with a marker on the month.',
         'New: more specialists (rheumatologist, dermatologist, ophthalmologist, proctologist, nutritionist, psychologist).',

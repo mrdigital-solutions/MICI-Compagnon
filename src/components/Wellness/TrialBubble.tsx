@@ -16,6 +16,8 @@ const LOCKED_FEATURES: PremiumFeature[] = [
 
 interface TrialBubbleProps {
   notice: TrialNotice
+  /** Utilisait déjà l'application web quand tout y était gratuit : message adapté */
+  existing?: boolean
   /** Ouvre la fenêtre Premium */
   onPremium: () => void
   onClose: () => void
@@ -25,16 +27,19 @@ interface TrialBubbleProps {
  * Messages de l'essai gratuit de 10 jours : bienvenue (tout est ouvert), rappel avant la fin,
  * et fin de l'essai. Quand ils s'affichent est décidé par PromoBubbles.
  */
-export function TrialBubble({ notice, onPremium, onClose }: TrialBubbleProps) {
+export function TrialBubble({ notice, existing = false, onPremium, onClose }: TrialBubbleProps) {
   const { t, tn } = useI18n()
   const daysLeft = trialDaysLeft()
+  const title = t(notice === 'welcome' && existing ? 'trial.existing.title' : `trial.${notice}.title`, {
+    days: TRIAL_DAYS,
+  })
 
   return (
     <div className="fixed inset-0 z-50 flex bg-black/40 backdrop-blur-sm p-4 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t(`trial.${notice}.title`, { days: TRIAL_DAYS })}
+        aria-label={title}
         className="w-full max-w-sm m-auto rounded-3xl bg-[#FFFCF8] dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/50 p-4 shadow-[0_12px_36px_rgba(180,83,9,0.16)] space-y-3"
       >
         <div className="flex items-start justify-between gap-2">
@@ -44,11 +49,11 @@ export function TrialBubble({ notice, onPremium, onClose }: TrialBubbleProps) {
             </div>
             <div>
               <p className="text-sm font-extrabold text-amber-950 dark:text-amber-200">
-                {t(`trial.${notice}.title`, { days: TRIAL_DAYS })}
+                {title}
               </p>
               {notice === 'welcome' && (
                 <p className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
-                  {t('trial.welcome.subtitle')}
+                  {t(existing ? 'trial.existing.subtitle' : 'trial.welcome.subtitle', { days: TRIAL_DAYS })}
                 </p>
               )}
             </div>
@@ -66,7 +71,7 @@ export function TrialBubble({ notice, onPremium, onClose }: TrialBubbleProps) {
         {notice === 'welcome' && (
           <>
             <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-              {t('trial.welcome.text', { days: TRIAL_DAYS })}
+              {t(existing ? 'trial.existing.text' : 'trial.welcome.text', { days: TRIAL_DAYS })}
             </p>
             <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
               {LOCKED_FEATURES.map((id) => (

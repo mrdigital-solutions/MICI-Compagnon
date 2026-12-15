@@ -379,6 +379,19 @@ export const en: Dictionary = {
     'The web version is no longer available on Android. Install the official app: it is free, with Premium options.',
 
   // iPhone, iPad, ordinateur : rien ne change
+  'iosHome.title': 'On iPhone, keep the app on your Home Screen',
+  'iosHome.subtitle': '3 steps, 2 minutes',
+  'iosHome.text':
+    'IBD Companion is now on Google Play, for Android only. On iPhone and iPad, **you stay on the web app**: nothing stops for you.',
+  'iosHome.why':
+    '⚠️ If you only use it in Safari, **your data may be erased** after several days without opening it. On the Home Screen, it is better protected.',
+  'iosHome.step1': 'Back up your data (the file goes to the Files app, Downloads folder).',
+  'iosHome.step2':
+    'In Safari, tap **Share** {icon} (sometimes hidden behind **⋯**), then **Add to Home Screen**, then **Add**.',
+  'iosHome.step3':
+    'Open the app with the **new icon**, tap **Import my backup** and choose the file.',
+  'iosHome.after':
+    'From then on, always use this icon: what you enter in Safari does not appear there.',
   'webContinues.title': 'Nothing changes for you',
   'webContinues.apple':
     'IBD Companion is now on Google Play, for Android only. On iPhone and iPad, there is no app yet: for now, you carry on here, **just as before**, and your data stays on your device.',

@@ -389,6 +389,19 @@ export const fr = {
     "La version web n'est plus disponible sur Android. Installez l'appli officielle : elle est gratuite, avec des options Premium.",
 
   // iPhone, iPad, ordinateur : rien ne change
+  'iosHome.title': "Sur iPhone, gardez MICI sur votre écran d'accueil",
+  'iosHome.subtitle': '3 étapes, 2 minutes',
+  'iosHome.text':
+    "MICI Compagnon est sorti sur Google Play, pour Android seulement. Sur iPhone et iPad, **vous restez sur l'application web** : rien ne s'arrête pour vous.",
+  'iosHome.why':
+    "⚠️ Si vous l'utilisez seulement dans Safari, **vos données peuvent être effacées** après plusieurs jours sans l'ouvrir. Sur l'écran d'accueil, elles sont mieux protégées.",
+  'iosHome.step1': "Sauvegardez vos données (le fichier va dans l'appli Fichiers, dossier Téléchargements).",
+  'iosHome.step2':
+    "Dans Safari, touchez **Partager** {icon} (parfois caché derrière **⋯**), puis **Sur l'écran d'accueil**, puis **Ajouter**.",
+  'iosHome.step3':
+    'Ouvrez MICI avec la **nouvelle icône**, touchez **Importer ma sauvegarde** et choisissez le fichier.',
+  'iosHome.after':
+    "Ensuite, passez toujours par cette icône : ce que vous notez dans Safari n'y apparaît pas.",
   'webContinues.title': 'Rien ne change pour vous',
   'webContinues.apple':
     "MICI Compagnon est sorti sur Google Play, pour Android seulement. Sur iPhone et iPad, il n'y a pas encore d'appli : pour l'instant, vous continuez ici, **comme avant**, et vos données restent sur votre appareil.",

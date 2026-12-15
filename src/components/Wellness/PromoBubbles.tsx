@@ -20,6 +20,7 @@ import {
   type UpdateStatus,
 } from '../../utils/appUpdate'
 import { getTodayKey } from '../../utils/dateUtils'
+import { isIosHomeDue, snoozeIosHome, type IosHomeAnswer } from '../../utils/iosHome'
 import { donationsAllowed, webDevice } from '../../utils/platform'
 import {
   loadPlayMigrationState,
@@ -32,11 +33,13 @@ import {
   type PlayMigrationAnswer,
 } from '../../utils/playMigration'
 import { openPaywall, premiumEnabled } from '../../utils/premium'
+import { detectInstallMethod } from '../../utils/pwaInstall'
 import {
   currentTrialNotice,
   markTrialNoticeSeen,
   type TrialNotice,
 } from '../../utils/trialNotices'
+import { IosHomeBubble } from './IosHomeBubble'
 import { PlayMigrationBubble } from './PlayMigrationBubble'
 import { TrialBubble } from './TrialBubble'
 import { UpdateBubble } from './UpdateBubble'
@@ -71,6 +74,7 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
   const [playBubble, setPlayBubble] = useState(false)
   const [trialNotice, setTrialNotice] = useState<TrialNotice | null>(null)
   const [continuesBubble, setContinuesBubble] = useState<'apple' | 'computer' | null>(null)
+  const [iosHome, setIosHome] = useState(false)
   const update = useAppUpdate()
   const [closedUpdate, setClosedUpdate] = useState<UpdateStatus | null>(null)
   const blockedRef = useRef(blocked)
@@ -114,6 +118,15 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
         trackEvent('bubble-play-shown', 'Bulle Google Play : affichée')
         setPlayBubble(true)
       }
+      return
+    }
+    // iPhone dans Safari (pas encore sur l'écran d'accueil) : dit aussi que rien ne s'arrête ici
+    if (trigger === 'open' && detectInstallMethod() === 'ios' && isIosHomeDue(now)) {
+      shownThisSession = true
+      markWebContinuesSeen()
+      snoozeIosHome('later', now)
+      trackEvent('ios-home-shown', 'iPhone, écran d’accueil : affichée')
+      setIosHome(true)
       return
     }
     if (trigger === 'open' && device && !wasWebContinuesSeen()) {
@@ -167,6 +180,12 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
     setPlayBubble(false)
   }
 
+  function handleIosHomeAnswer(answer: IosHomeAnswer) {
+    snoozeIosHome(answer, Date.now())
+    trackEvent(`ios-home-${answer}`, `iPhone, écran d’accueil : ${answer}`)
+    setIosHome(false)
+  }
+
   if (trialNotice) {
     return (
       <TrialBubble
@@ -180,6 +199,7 @@ export function PromoBubbles({ loaded, existingUser, ready, blocked }: PromoBubb
     )
   }
   if (playBubble) return <PlayMigrationBubble onAnswer={handlePlayAnswer} />
+  if (iosHome) return <IosHomeBubble onAnswer={handleIosHomeAnswer} />
   if (continuesBubble) {
     return <WebContinuesBubble device={continuesBubble} onClose={() => setContinuesBubble(null)} />
   }

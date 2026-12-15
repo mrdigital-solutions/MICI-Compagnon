@@ -19,7 +19,6 @@ import {
   APP_VERSION,
   COPYRIGHT,
   DONATION_URL,
-  FEEDBACK_URL,
 } from '../../config/support'
 import { saveBlob } from '../../utils/native'
 import { donationsAllowed, isPlayApp, PRIVACY_URL, webDevice } from '../../utils/platform'
@@ -61,6 +60,7 @@ import {
   subscribePwaInstall,
 } from '../../utils/pwaInstall'
 import { SetupScheduleModal } from '../Calendar/SetupScheduleModal'
+import { FeedbackLinks } from '../Common/FeedbackLinks'
 import { InstallHelp } from '../Common/InstallHelp'
 import { LanguageSwitcher } from '../Common/LanguageSwitcher'
 import { RichText } from '../Common/RichText'
@@ -822,20 +822,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                     {t('settings.feedback.text', { version: APP_VERSION })}
                   </p>
-                  <a
-                    href={FEEDBACK_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackEvent('settings-feedback-click', 'Paramètres : avis')}
-                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    {t('settings.feedback.button')}
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                  <p className="text-[10px] text-center text-slate-500 dark:text-slate-400">
-                    {t('settings.feedback.note')}
-                  </p>
+                  <FeedbackLinks source="settings" />
                 </div>
               </div>
 

@@ -318,7 +318,7 @@ export const fr = {
   'settings.resetConfirm': 'Confirmer la remise à zéro',
   'settings.privacy.title': 'Confidentialité',
   'settings.privacy.text':
-    "Vos données de santé restent uniquement sur cet appareil : aucun compte, aucun serveur, rien n'est envoyé. Seule une mesure d'audience anonyme (GoatCounter, sans cookie ni donnée de santé) et un compteur sans identifiant (un simple « +1 » par jour) comptent les visites, les installations et les ouvertures de l'application. Si vous nous écrivez via Messenger, seul votre message passe par Facebook.",
+    "Vos données de santé restent uniquement sur cet appareil : aucun compte, aucun serveur, rien n'est envoyé. Seule une mesure d'audience anonyme (GoatCounter, sans cookie ni donnée de santé) et un compteur sans identifiant (un simple « +1 » par jour) comptent les visites, les installations et les ouvertures de l'application. Si vous nous écrivez, par e-mail ou via Messenger (Facebook), seul votre message nous est transmis.",
   'settings.privacy.link': 'Politique de confidentialité',
   'settings.medical.title': 'Avertissement médical',
   'settings.medical.text':
@@ -330,8 +330,6 @@ export const fr = {
   'settings.feedback.title': 'Votre avis compte',
   'settings.feedback.text':
     "Une idée, une suggestion, un souci ou une question ? Écrivez-nous : l'application évolue grâce à vos retours. Indiquez la version de l'application (v{version}) en cas de problème, et ne mettez pas d'informations médicales personnelles dans votre message.",
-  'settings.feedback.button': 'Donner mon avis ou une idée',
-  'settings.feedback.note': "S'ouvre dans Messenger (un compte Facebook est nécessaire).",
   'settings.support.title':
     'Soutenir MICI Compagnon',
   'settings.support.text':
@@ -403,11 +401,13 @@ export const fr = {
     "Content que l'appli vous serve ! Elle est sans pub, et vos données restent sur votre appareil. Un petit café aide à payer l'hébergement et mon temps. Merci !",
 
   // Bulle d'avis
+  'feedback.mail': 'Écrire un e-mail',
+  'feedback.messenger': 'ou sur Messenger',
+  'feedback.subject': 'MICI Compagnon {version} ({platform}) : mon avis',
   'feedbackBubble.title': 'Votre avis nous intéresse',
-  'feedbackBubble.subtitle': 'Une minute, sur Messenger',
+  'feedbackBubble.subtitle': 'Une minute suffit',
   'feedbackBubble.text':
     "Vous utilisez l'application depuis un moment : qu'en pensez-vous ? Ce qui vous plaît, ce qui manque, ce qui ne marche pas… un petit mot m'aide à l'améliorer pour tout le monde. Merci de ne pas y mettre d'informations médicales personnelles.",
-  'feedbackBubble.button': 'Donner mon avis',
   'feedbackBubble.later': 'Plus tard',
   'feedbackBubble.never': 'Ne plus afficher ce message',
 

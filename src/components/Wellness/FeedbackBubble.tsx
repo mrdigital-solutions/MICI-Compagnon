@@ -1,14 +1,13 @@
-import { ExternalLink, MessageCircle, X } from 'lucide-react'
-import { FEEDBACK_URL } from '../../config/support'
+import { MessageCircle, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import type { BubbleAnswer } from '../../utils/bubbleSchedule'
-import { trackEvent } from '../../utils/analytics'
+import { FeedbackLinks } from '../Common/FeedbackLinks'
 
 interface FeedbackBubbleProps {
   onAnswer: (answer: BubbleAnswer) => void
 }
 
-/** Bulle qui demande un retour d'expérience (ouvre Messenger avec la page de l'appli). */
+/** Bulle qui demande un retour d'expérience (par e-mail, ou sur Messenger). */
 export function FeedbackBubble({ onAnswer }: FeedbackBubbleProps) {
   const { t } = useI18n()
 
@@ -47,29 +46,15 @@ export function FeedbackBubble({ onAnswer }: FeedbackBubbleProps) {
           {t('feedbackBubble.text')}
         </p>
 
-        <div className="flex items-center gap-2">
-          <a
-            href={FEEDBACK_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => {
-              trackEvent('bubble-feedback-click', 'Bulle avis : clic')
-              onAnswer('accepted')
-            }}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition-colors"
-          >
-            <MessageCircle className="w-3.5 h-3.5" />
-            {t('feedbackBubble.button')}
-            <ExternalLink className="w-3 h-3" />
-          </a>
-          <button
-            type="button"
-            onClick={() => onAnswer('later')}
-            className="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200/70"
-          >
-            {t('feedbackBubble.later')}
-          </button>
-        </div>
+        <FeedbackLinks source="bubble" onOpen={() => onAnswer('accepted')} />
+
+        <button
+          type="button"
+          onClick={() => onAnswer('later')}
+          className="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200/70"
+        >
+          {t('feedbackBubble.later')}
+        </button>
 
         <button
           type="button"

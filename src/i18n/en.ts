@@ -309,7 +309,7 @@ export const en: Dictionary = {
   'settings.resetConfirm': 'Erase everything',
   'settings.privacy.title': 'Privacy',
   'settings.privacy.text':
-    'Your health data stays on this device only: no account, no server, nothing is sent. Only an anonymous visit counter (GoatCounter, no cookies, no health data) and an identifier-free counter (a simple daily "+1") count visits, installs and app opens. If you write to us on Messenger, only your message goes through Facebook.',
+    'Your health data stays on this device only: no account, no server, nothing is sent. Only an anonymous visit counter (GoatCounter, no cookies, no health data) and an identifier-free counter (a simple daily "+1") count visits, installs and app opens. If you write to us, by email or on Messenger (Facebook), only your message is sent.',
   'settings.privacy.link': 'Privacy policy',
   'settings.medical.title': 'Medical disclaimer',
   'settings.medical.text':
@@ -321,8 +321,6 @@ export const en: Dictionary = {
   'settings.feedback.title': 'Your feedback matters',
   'settings.feedback.text':
     'An idea, a suggestion, a problem or a question? Write to us: the app improves thanks to your feedback. Please mention the app version (v{version}) if something goes wrong, and do not include personal medical information in your message.',
-  'settings.feedback.button': 'Share feedback or an idea',
-  'settings.feedback.note': 'Opens in Messenger (a Facebook account is required).',
   'settings.support.title':
     'Support IBD Companion',
   'settings.support.text':
@@ -393,11 +391,13 @@ export const en: Dictionary = {
     'Glad the app is useful to you! It is ad-free, and your data stays on your device. A small coffee helps pay for hosting and my time. Thank you!',
 
   // Bulle d'avis
+  'feedback.mail': 'Send an email',
+  'feedback.messenger': 'or on Messenger',
+  'feedback.subject': 'IBD Companion {version} ({platform}): my feedback',
   'feedbackBubble.title': 'We would love your feedback',
-  'feedbackBubble.subtitle': 'One minute, on Messenger',
+  'feedbackBubble.subtitle': 'It only takes a minute',
   'feedbackBubble.text':
     'You have been using the app for a while: what do you think? What you like, what is missing, what does not work… a short note helps me improve it for everyone. Please do not include personal medical information.',
-  'feedbackBubble.button': 'Share my feedback',
   'feedbackBubble.later': 'Later',
   'feedbackBubble.never': "Don't show this again",
 

@@ -17,7 +17,7 @@ export interface TreatmentPreset {
 export const APP_VERSION = '1.0.1'
 
 /** Contact de l'éditeur (donateurs, questions) */
-export const CONTACT_EMAIL = 'mrdigitalsolutions.pro@gmail.com'
+export const CONTACT_EMAIL = 'contact@mrdigitalsolutions.fr'
 
 export const COPYRIGHT = '© 2026 MR Digital Solutions'
 

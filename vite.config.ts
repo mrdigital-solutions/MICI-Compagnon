@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
@@ -18,6 +19,13 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    // Visuels réseaux sociaux : jamais affichés dans l'appli Android
+    mode === 'android' && {
+      name: 'sans-visuels-sociaux',
+      closeBundle() {
+        for (const f of ['fb-cover.png', 'fb-tuto-install.png']) rmSync(`dist-android/${f}`, { force: true })
+      },
+    },
     VitePWA({
       disable: mode === 'android',
       registerType: 'autoUpdate',

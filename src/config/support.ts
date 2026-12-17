@@ -14,7 +14,7 @@ export interface TreatmentPreset {
   isOral?: boolean
 }
 
-export const APP_VERSION = '1.0.1'
+export const APP_VERSION = '1.1.0'
 
 /** Contact de l'éditeur (donateurs, questions) */
 export const CONTACT_EMAIL = 'contact@mrdigitalsolutions.fr'

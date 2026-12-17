@@ -27,7 +27,7 @@ export const frTips = {
     'Hors poussée, évitez de garder un régime trop strict : réintroduisez les aliments un par un en observant votre tolérance dans le Journal.',
   'tip.respiration.category': 'Stress & Ventre',
   'tip.respiration.text':
-    'Le stress peut accentuer les douleurs. 3 minutes de respiration lente (bouton Calme en haut) aident à relâcher les tensions.',
+    'Le stress peut accentuer les douleurs. 3 minutes de respiration lente (bouton Ma bulle en haut) aident à relâcher les tensions.',
   'tip.sommeil-regulier.category': 'Sommeil',
   'tip.sommeil-regulier.text':
     'Se coucher et se lever à heures régulières aide à mieux récupérer et à limiter la fatigue, fréquente avec une MICI.',
@@ -105,7 +105,7 @@ export const frTips = {
     'Ventre douloureux ces jours-ci : petits repas, aliments bien cuits (riz, carottes, compote) et notez ce que vous mangez dans le Journal.',
   'tip.p-moral.category': 'Prendre soin de soi',
   'tip.p-moral.text':
-    'Journée difficile ? Essayez 3 minutes de respiration avec le bouton Calme. Si cela dure, en parler à votre médecin peut vraiment aider.',
+    'Journée difficile ? Essayez 3 minutes de respiration avec le bouton Ma bulle. Si cela dure, en parler à votre médecin peut vraiment aider.',
   'tip.p-fatigue.category': 'Fatigue',
   'tip.p-fatigue.text':
     'Grosse fatigue : accordez-vous des pauses, et si elle dure, demandez un dosage du fer et de la vitamine B12 à la prochaine prise de sang.',

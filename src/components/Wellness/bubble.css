@@ -1,0 +1,319 @@
+.bubble {
+  --ink: #174842;
+  --paper: #f0f8f6;
+  --card: #fff;
+  --wash: #dcf2eb;
+  --accent: #087569;
+  color: var(--ink);
+  background: var(--paper);
+  width: min(100%, 460px);
+  max-height: 92dvh;
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.bubble.night {
+  --ink: #e0f3ef;
+  --paper: #101d2a;
+  --card: #1b3040;
+  --wash: #264653;
+  --accent: #176e67;
+}
+.bubble header,
+.bubble .entry,
+.bubble .controls,
+.bubble label,
+.bubble .chips,
+.bubble .scores {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bubble header {
+  padding: 10px 16px;
+  background: var(--card);
+}
+.bubble h2 {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 800;
+}
+.bubbleBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px 16px max(24px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 12px;
+}
+.bubble h3 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.bubble button,
+.bubble a {
+  padding: 10px;
+  border-radius: 15px;
+  background: var(--wash);
+  font-weight: 700;
+  cursor: pointer;
+}
+.bubble .chips {
+  flex-wrap: wrap;
+}
+.bubble .chips button {
+  font-size: 13px;
+  padding: 8px 11px;
+}
+.bubble .go,
+.bubble button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+}
+.bubble .go {
+  flex: 1;
+  padding: 14px;
+}
+.bubble button:disabled {
+  opacity: 0.5;
+}
+.bubble .tile {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 14px #14374008;
+}
+.bubble .entry {
+  padding: 6px 12px;
+}
+.bubble .entry button:first-child {
+  background: none;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 13px;
+  flex: 1;
+  padding: 6px 0;
+}
+.bubble .entry button:first-child svg,
+.bubble .hero > svg {
+  padding: 11px;
+  width: 46px;
+  height: 46px;
+  background: var(--wash);
+  border-radius: 16px;
+}
+.bubble .entry[data-tone='0'] button:first-child svg {
+  background: #e8e5fc;
+  color: #614f91;
+}
+.bubble .entry[data-tone='1'] button:first-child svg {
+  background: #fceada;
+  color: #91522e;
+}
+.bubble small {
+  display: block;
+  font-weight: 500;
+  opacity: 0.82;
+  font-size: 12px;
+}
+.bubble .hero {
+  text-align: center;
+  background: linear-gradient(145deg, var(--wash), var(--card));
+  border-radius: 22px;
+  padding: 20px;
+}
+.bubble .hero > svg {
+  margin: 0 auto 10px;
+  background: var(--card);
+}
+.bubble .prompt {
+  font-size: 18px;
+  margin-top: 12px;
+  animation: appear 0.5s ease;
+}
+.bubble progress,
+.bubble input {
+  accent-color: #159488;
+}
+.bubble progress {
+  height: 6px;
+  width: 90%;
+}
+.bubble .scores {
+  gap: 2px;
+  margin-top: 10px;
+}
+.bubble .scores button {
+  flex: 1;
+  padding: 10px 0;
+  font-size: 12px;
+}
+.bubble label,
+.bubble .tile .chips {
+  margin-top: 8px;
+}
+.bubble textarea {
+  padding: 12px;
+  border-radius: 14px;
+  min-height: 90px;
+  background: var(--card);
+}
+.bubble .orb {
+  margin: 32px auto 18px;
+  width: 116px;
+  height: 116px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #acf0df;
+  color: #11463e;
+  box-shadow: 0 0 0 12px #61c5be30;
+  animation: breatheMici 10s ease-in-out infinite;
+  font-weight: 800;
+}
+@keyframes breatheMici {
+  0%,
+  100% {
+    transform: scale(0.9);
+  }
+  40% {
+    transform: scale(1.25);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble .orb,
+  .bubble .prompt {
+    animation: none;
+  }
+}
+
+.bubble .bubbleNav,
+.bubble .moodGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.bubble .bubbleNav {
+  border-radius: 17px;
+  background: var(--card);
+  padding: 4px;
+  gap: 2px;
+}
+.bubble .bubbleNav button,
+.bubble .returnList,
+.bubble .hardDay,
+.bubble .exerciseHeading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bubble .bubbleNav button {
+  justify-content: center;
+  padding: 10px 0;
+  font-size: 12px;
+  border-radius: 13px;
+}
+.bubble .bubbleNav button[aria-pressed='false'] {
+  background: transparent;
+}
+.bubble .moodQuestion {
+  font-size: 17px;
+  line-height: 1.35;
+  margin-top: 3px;
+  text-wrap: balance;
+}
+.bubble .moodGrid button {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  font-size: clamp(11px, 3vw, 12px);
+  padding: 10px 1px;
+  line-height: 1.3;
+  min-height: 62px;
+  overflow-wrap: anywhere;
+}
+.bubble .moodGrid button:nth-child(1) {
+  --pastel: #ffe7d8;
+  --tone: #914423;
+}
+.bubble .moodGrid button:nth-child(2) {
+  --pastel: #fff0c9;
+  --tone: #795613;
+}
+.bubble .moodGrid button:nth-child(3) {
+  --pastel: #fce1e8;
+  --tone: #973852;
+}
+.bubble .moodGrid button:nth-child(4) {
+  --pastel: #dcebf9;
+  --tone: #325c83;
+}
+.bubble .moodGrid button:nth-child(5) {
+  --pastel: #e6e3fc;
+  --tone: #514693;
+}
+.bubble .moodGrid button:nth-child(6) {
+  --pastel: #d4f1e4;
+  --tone: #16654d;
+}
+.bubble .hardDay {
+  --pastel: #efe9fc;
+  --tone: #594487;
+  text-align: left;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.bubble .hardDay span {
+  flex: 1;
+}
+.bubble :is(.hardDay, .moodGrid button)[aria-pressed='false'] {
+  background: var(--pastel);
+  color: var(--tone);
+}
+.bubble.night :is(.hardDay, .moodGrid button)[aria-pressed='false'] {
+  background: color-mix(in srgb, var(--tone) 42%, var(--paper));
+  color: var(--pastel);
+}
+.bubble .exerciseHeading {
+  justify-content: space-between;
+  font-size: 15px;
+}
+.bubble .exerciseHeading button,
+.bubble .returnList {
+  font-size: 12px;
+  background: none;
+  text-decoration: underline;
+  padding: 4px;
+}
+@media (max-width: 385px) {
+  .bubble .bubbleNav button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 0;
+  }
+  .bubble .moodGrid {
+    gap: 5px;
+  }
+  .bubble .moodGrid button {
+    font-size: 11px;
+  }
+}
+@media (max-width: 345px) {
+  .bubble .bubbleBody {
+    padding-inline: 9px;
+  }
+  .bubble .moodGrid button {
+    font-size: 10px;
+  }
+}

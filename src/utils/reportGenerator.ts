@@ -1,6 +1,7 @@
+import { modulesFor, symptomLines, type Focus } from './profile'
 import { COPYRIGHT } from '../config/support'
 import { getSiteLabel } from '../db/database'
-import { formatNumber, t, tn } from '../i18n'
+import { getLanguage, formatNumber, t, tn } from '../i18n'
 import {
   displayFood,
   displayShiftReason,
@@ -11,7 +12,7 @@ import {
   storedTag,
 } from '../i18n/dataLabels'
 import type { AppSettings, DailyEntry, InjectionRecord, LabResult } from '../types'
-import { computeHbi, getHbiLevel } from './hbi'
+import { computeHbi } from './hbi'
 import { VACCINE_PRESETS, getVaccineStatus } from './vaccines'
 import { diffDays, formatDate, formatShortDate } from './dateUtils'
 import {
@@ -73,6 +74,11 @@ export interface VaccineReportLine {
 }
 
 export interface MedicalReportSummary {
+  profileLines: string[]
+  ibdTitle: boolean
+  cycleLines: string[]
+  digestive: boolean
+  hasTransit: boolean
   startDate: string
   endDate: string
   treatmentName: string
@@ -164,9 +170,7 @@ function rangeLabel(from: number, to: number): string {
  * Ex. cycle 14 j : J-13 et avant / J-10 à J-7 / J-6 à J-4 / J-3 à Jour J.
  * Pour un cycle de moins de 4 jours (traitement quotidien), la courbe n'a pas de sens.
  */
-export function buildEndOfDoseBuckets(
-  cycleDays: number,
-): { label: string; min: number; max: number }[] {
+export function buildEndOfDoseBuckets(cycleDays: number): { label: string; min: number; max: number }[] {
   if (!Number.isFinite(cycleDays) || cycleDays < 4) return []
   const e1 = Math.round(cycleDays * 0.25)
   const e2 = Math.round(cycleDays * 0.5)
@@ -196,6 +200,7 @@ export function buildMedicalReport(params: {
   dailyEntries: DailyEntry[]
   labResults: LabResult[]
   /** Inclure les questions pour le médecin (oui par défaut) */
+  focus?: Focus
   includeQuestions?: boolean
   /** Inclure les notes libres du journal (non par défaut : elles peuvent être personnelles) */
   includeNotes?: boolean
@@ -213,10 +218,7 @@ export function buildMedicalReport(params: {
 
   const shiftedInjections = injections
     .filter(
-      (inj) =>
-        inj.status === 'shifted' &&
-        inj.scheduledDate >= startDate &&
-        inj.scheduledDate <= endDate,
+      (inj) => inj.status === 'shifted' && inj.scheduledDate >= startDate && inj.scheduledDate <= endDate,
     )
     .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
 
@@ -224,31 +226,24 @@ export function buildMedicalReport(params: {
     .filter((e) => e.date >= startDate && e.date <= endDate)
     .sort((a, b) => a.date.localeCompare(b.date))
 
+  const ids = settings.profiles ?? []
+  const modules = modulesFor(ids)
+  const gutDays = periodEntries.filter((e) => e.digestiveLogged !== false)
   const totalLoggedDays = periodEntries.length
   const digestiveDays = periodEntries.filter((e) => e.digestivePain > 0).length
   const jointDays = periodEntries.filter((e) => e.jointPain > 0).length
   const fatigueDays = periodEntries.filter((e) => e.fatigue > 0).length
   const migraineDays = periodEntries.filter((e) => (e.migraine ?? 0) > 0).length
   const feverDays = periodEntries.filter((e) => e.feverOrInfection).length
-  const virusDays = periodEntries.filter((e) =>
-    e.tags.some((tag) => VIRUS_TAG.test(tag)),
-  ).length
-  const antibioticDays = periodEntries.filter((e) =>
-    e.tags.some((tag) => ANTIBIOTIC_TAG.test(tag)),
-  ).length
+  const virusDays = periodEntries.filter((e) => e.tags.some((tag) => VIRUS_TAG.test(tag))).length
+  const antibioticDays = periodEntries.filter((e) => e.tags.some((tag) => ANTIBIOTIC_TAG.test(tag))).length
 
   const avgDigestive =
-    totalLoggedDays > 0
-      ? round1(periodEntries.reduce((s, e) => s + e.digestivePain, 0) / totalLoggedDays)
-      : 0
+    gutDays.length > 0 ? round1(gutDays.reduce((s, e) => s + e.digestivePain, 0) / gutDays.length) : 0
   const avgJoint =
-    totalLoggedDays > 0
-      ? round1(periodEntries.reduce((s, e) => s + e.jointPain, 0) / totalLoggedDays)
-      : 0
+    totalLoggedDays > 0 ? round1(periodEntries.reduce((s, e) => s + e.jointPain, 0) / totalLoggedDays) : 0
   const avgFatigue =
-    totalLoggedDays > 0
-      ? round1(periodEntries.reduce((s, e) => s + e.fatigue, 0) / totalLoggedDays)
-      : 0
+    totalLoggedDays > 0 ? round1(periodEntries.reduce((s, e) => s + e.fatigue, 0) / totalLoggedDays) : 0
   const avgMigraine =
     totalLoggedDays > 0
       ? round1(periodEntries.reduce((s, e) => s + (e.migraine ?? 0), 0) / totalLoggedDays)
@@ -257,10 +252,7 @@ export function buildMedicalReport(params: {
   const entriesWithStools = periodEntries.filter((e) => e.stoolCount !== undefined)
   const avgStoolCount =
     entriesWithStools.length > 0
-      ? round1(
-          entriesWithStools.reduce((s, e) => s + (e.stoolCount ?? 0), 0) /
-            entriesWithStools.length,
-        )
+      ? round1(entriesWithStools.reduce((s, e) => s + (e.stoolCount ?? 0), 0) / entriesWithStools.length)
       : 0
   const liquidStoolDays = periodEntries.filter((e) => e.stoolConsistency === 'liquide').length
   const nocturnalStoolDays = periodEntries.filter((e) => e.nocturnalStools).length
@@ -283,7 +275,10 @@ export function buildMedicalReport(params: {
     const nextInj = allInjectionDates.find((d) => d >= e.date)
     if (!nextInj || buckets.length === 0) continue
     const daysLeft = diffDays(e.date, nextInj)
-    const meanSymptom = (e.digestivePain + e.jointPain + e.fatigue) / 3
+    if (modules.digestive && e.digestiveLogged === false) continue
+    const meanSymptom = modules.digestive
+      ? (e.digestivePain + e.jointPain + e.fatigue) / 3
+      : (e.jointPain + e.fatigue) / 2
     const bucket = buckets.find((b) => daysLeft >= b.min && daysLeft <= b.max)
     if (bucket) bucket.scores.push(meanSymptom)
   }
@@ -291,21 +286,43 @@ export function buildMedicalReport(params: {
   const endOfDoseCurve: EndOfDoseBucket[] = buckets.map((b) => ({
     label: b.label,
     daysCount: b.scores.length,
-    avgScore:
-      b.scores.length > 0
-        ? round1(b.scores.reduce((s, v) => s + v, 0) / b.scores.length)
-        : 0,
+    avgScore: b.scores.length > 0 ? round1(b.scores.reduce((s, v) => s + v, 0) / b.scores.length) : 0,
   }))
 
+  // Only compare full intervals between recorded administrations within the report.
+  const cycleLines: string[] = []
+  const en = getLanguage() === 'en'
+  for (let i = 1; i < doneInjections.length; i++) {
+    const from = doneInjections[i - 1].actualDate ?? doneInjections[i - 1].scheduledDate
+    const to = doneInjections[i].actualDate ?? doneInjections[i].scheduledDate
+    const span = diffDays(from, to)
+    if (span < 2) continue
+    const days = periodEntries.filter((e) => e.date >= from && e.date < to)
+    if (!days.length) continue
+    const mean = (values: number[]) =>
+      values.length ? formatNumber(round1(values.reduce((sum, n) => sum + n, 0) / values.length)) + '/5' : '—'
+    const gut = days.filter((e) => e.digestiveLogged !== false).map((e) => e.digestivePain)
+    cycleLines.push(
+      [
+        formatShortDate(from) + ' → ' + formatShortDate(to),
+        days.length + '/' + span + (en ? ' days logged' : ' j saisis'),
+        (en ? 'Joints ' : 'Articulations ') + mean(days.map((e) => e.jointPain)),
+        'Fatigue ' + mean(days.map((e) => e.fatigue)),
+        ...(modules.digestive ? [(en ? 'Digestive ' : 'Digestif ') + mean(gut)] : []),
+      ].join(' · '),
+    )
+  }
   const peakDays: PeakDayInfo[] = []
   for (const e of periodEntries) {
     const mig = e.migraine ?? 0
-    const maxScore = Math.max(e.digestivePain, e.jointPain, e.fatigue, mig)
+    // Suivi digestif masqué dans le profil : il ne compte pas dans les pics
+    const gut = modules.digestive ? e.digestivePain : 0
+    const maxScore = Math.max(gut, e.jointPain, e.fatigue, mig)
     const hasEndOfDoseTag = e.tags.some((tag) => END_OF_DOSE_TAG.test(tag))
     if (maxScore >= 3 || e.feverOrInfection || hasEndOfDoseTag) {
       const details: string[] = []
-      if (e.digestivePain >= 3) {
-        details.push(t('report.peak.digestive', { score: e.digestivePain }))
+      if (gut >= 3) {
+        details.push(t('report.peak.digestive', { score: gut }))
       }
       if (e.jointPain >= 3) {
         details.push(t('report.peak.joint', { score: e.jointPain }))
@@ -430,10 +447,18 @@ export function buildMedicalReport(params: {
     topTags,
     labComparisons,
     weight: buildWeightSummary(periodEntries),
-    hbi: buildHbiSummary(periodEntries),
+    profileLines: symptomLines(periodEntries, ids, params.focus),
+    ibdTitle: ids.length === 0 || ids.some((i) => ['crohn', 'rch', 'ibd'].includes(i)),
+    cycleLines,
+    digestive: modules.digestive,
+    hasTransit: modules.digestive && entriesWithStools.length > 0,
+    hbi: modules.crohn ? buildHbiSummary(periodEntries.filter((e) => e.crohnLogged !== false)) : undefined,
     vaccines,
     openQuestions: includeQuestions
-      ? (settings.doctorQuestions ?? []).filter((q) => !q.askedAt).map((q) => q.text.trim()).filter(Boolean)
+      ? (settings.doctorQuestions ?? [])
+          .filter((q) => !q.askedAt)
+          .map((q) => q.text.trim())
+          .filter(Boolean)
       : [],
     journalNotes: includeNotes
       ? periodEntries
@@ -446,14 +471,15 @@ export function buildMedicalReport(params: {
 export function formatReportAsText(report: MedicalReportSummary): string {
   const lines: string[] = []
   const kind = report.isOral ? 'oral' : 'injection'
-  const longDate = (key: string) =>
-    formatDate(key, { day: 'numeric', month: 'long', year: 'numeric' })
+  const longDate = (key: string) => formatDate(key, { day: 'numeric', month: 'long', year: 'numeric' })
   const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`
 
-  lines.push(t('reportText.title', { treatment: report.treatmentName }))
   lines.push(
-    t('reportText.period', { start: longDate(report.startDate), end: longDate(report.endDate) }),
+    report.ibdTitle
+      ? t('reportText.title', { treatment: report.treatmentName })
+      : (getLanguage() === 'en' ? 'Follow-up report' : 'Bilan de suivi') + ' — ' + report.treatmentName,
   )
+  lines.push(t('reportText.period', { start: longDate(report.startDate), end: longDate(report.endDate) }))
   lines.push('')
 
   if (report.openQuestions.length > 0) {
@@ -463,9 +489,7 @@ export function formatReportAsText(report: MedicalReportSummary): string {
   }
 
   lines.push(t('reportText.treatment', { treatment: report.treatmentName }))
-  lines.push(
-    tn(`reportText.done.${kind}`, report.cycleDays, { done: report.doneInjections.length }),
-  )
+  lines.push(tn(`reportText.done.${kind}`, report.cycleDays, { done: report.doneInjections.length }))
   for (const inj of report.doneInjections) {
     const d = formatShortDate(inj.actualDate ?? inj.scheduledDate)
     const details = [
@@ -480,9 +504,7 @@ export function formatReportAsText(report: MedicalReportSummary): string {
       const shift = tn('reportText.shift', Math.abs(inj.shiftDays ?? 0), {
         date: formatShortDate(inj.scheduledDate),
         days: signed(inj.shiftDays ?? 0),
-        reason: inj.shiftReason
-          ? displayShiftReason(inj.shiftReason)
-          : t('reportText.noReason'),
+        reason: inj.shiftReason ? displayShiftReason(inj.shiftReason) : t('reportText.noReason'),
       })
       lines.push(`  • ${shift}`)
     }
@@ -491,19 +513,27 @@ export function formatReportAsText(report: MedicalReportSummary): string {
   }
   lines.push('')
 
+  if (report.cycleLines.length)
+    lines.push(
+      getLanguage() === 'en' ? 'Between doses · averages' : 'Entre deux prises · moyennes',
+      ...report.cycleLines,
+      '',
+    )
+  if (report.profileLines.length) lines.push(...report.profileLines, '')
   lines.push(tn('reportText.symptoms', report.totalLoggedDays))
+  if (report.digestive)
+    lines.push(
+      t('reportText.digestive', { days: report.digestiveDays, avg: formatNumber(report.avgDigestive) }),
+    )
   lines.push(
-    t('reportText.digestive', { days: report.digestiveDays, avg: formatNumber(report.avgDigestive) }),
     t('reportText.joint', { days: report.jointDays, avg: formatNumber(report.avgJoint) }),
     t('reportText.fatigue', { days: report.fatigueDays, avg: formatNumber(report.avgFatigue) }),
     t('reportText.migraine', { days: report.migraineDays, avg: formatNumber(report.avgMigraine) }),
   )
   if (report.virusDays > 0 || report.antibioticDays > 0) {
-    lines.push(
-      t('reportText.infections', { virus: report.virusDays, antibiotics: report.antibioticDays }),
-    )
+    lines.push(t('reportText.infections', { virus: report.virusDays, antibiotics: report.antibioticDays }))
   }
-  if (report.totalLoggedDays > 0) {
+  if (report.hasTransit) {
     lines.push(
       t('reportText.stools', {
         avg: formatNumber(report.avgStoolCount),
@@ -540,17 +570,16 @@ export function formatReportAsText(report: MedicalReportSummary): string {
       }),
     )
   }
-  if (report.hbi) {
+  if (report.hbi)
     lines.push(
-      t('reportText.hbi', {
-        avg: formatNumber(report.hbi.average),
-        level: getHbiLevel(report.hbi.average).label.toLowerCase(),
-        max: report.hbi.max,
-        remission: report.hbi.remissionDays,
-        active: report.hbi.activeDays,
-      }),
+      t('hbi.title') +
+        ' · ' +
+        (getLanguage() === 'en' ? 'estimated mean ' : 'moyenne estimée ') +
+        formatNumber(report.hbi.average) +
+        ' · max ' +
+        report.hbi.max,
+      t('journal.hbiHelp'),
     )
-  }
   if (report.weight) {
     const w = report.weight
     if (w.points.length >= 2) {
@@ -654,7 +683,17 @@ export async function exportReportToPdf(report: MedicalReportSummary): Promise<v
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
   doc.setTextColor(15, 118, 110)
-  doc.text(toPdfSafeText(t('reportText.pdfTitle')), 15, 18)
+  doc.text(
+    toPdfSafeText(
+      report.ibdTitle
+        ? t('reportText.pdfTitle')
+        : getLanguage() === 'en'
+          ? 'Follow-up report'
+          : 'Rapport de suivi',
+    ),
+    15,
+    18,
+  )
 
   doc.setDrawColor(203, 213, 225)
   doc.line(15, 22, 195, 22)

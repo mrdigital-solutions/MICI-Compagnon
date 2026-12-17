@@ -1,5 +1,8 @@
-import { CalendarCheck2, FileUp } from 'lucide-react'
-import { useState } from 'react'
+import { HIGHLIGHTS_ID } from '../../config/releaseHighlights'
+import { HealthProfile } from '../HealthProfile'
+import { cleanProfiles } from '../../utils/profile'
+import { CalendarCheck2, FileUp, ArrowLeft, ArrowRight } from 'lucide-react'
+import { useState, useRef, useLayoutEffect } from 'react'
 import {
   BackupFormatError,
   db,
@@ -15,10 +18,7 @@ import { SaveError } from '../Common/SaveError'
 import type { InjectionSite } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
 import { isOralTreatment, isPresetTreatment } from '../../utils/treatment'
-import {
-  SecondaryTreatmentFields,
-  type SecondaryTreatmentValue,
-} from '../Treatment/SecondaryTreatmentFields'
+import { SecondaryTreatmentFields, type SecondaryTreatmentValue } from '../Treatment/SecondaryTreatmentFields'
 import { TreatmentSelect } from '../Treatment/TreatmentSelect'
 import { InjectionSiteSelector } from './InjectionSiteSelector'
 
@@ -41,10 +41,23 @@ export function SetupScheduleModal({
   onCancel,
   firstLaunch = false,
 }: SetupScheduleModalProps) {
-  const { t } = useI18n()
-  const [treatmentName, setTreatmentName] = useState<string>(initialTreatmentName)
+  const { t, language } = useI18n()
+  const l = (fr: string, en: string) => (language === 'fr' ? fr : en)
+  const [step, go] = useState(firstLaunch ? 1 : 3)
+  const frame = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (firstLaunch) {
+      frame.current?.scrollTo(0, 0)
+      frame.current?.focus({ preventScroll: true })
+    }
+  }, [step, firstLaunch])
+  const primary =
+    'flex justify-center items-center gap-2 w-full bg-teal-700 text-white rounded-2xl py-3 text-sm font-bold disabled:opacity-50 hover:bg-teal-800'
+
+  const [ids, setIds] = useState(() => cleanProfiles([]))
+  const [treatmentName, setTreatmentName] = useState<string>(firstLaunch ? '' : initialTreatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(
-    () => !isPresetTreatment(initialTreatmentName),
+    () => !firstLaunch && !isPresetTreatment(initialTreatmentName),
   )
   const [nextDate, setNextDate] = useState<string>(getTodayKey())
   const [cycleDays, setCycleDays] = useState<number>(initialCycleDays)
@@ -82,9 +95,12 @@ export function SetupScheduleModal({
       return
     }
     try {
+      for (const row of backup.settings) row.seenHighlights = HIGHLIGHTS_ID
       await withSaveTimeout(() => restoreBackup(backup), 30_000)
       // La configuration est déjà faite dans la sauvegarde : l'écran de première ouverture disparaît
-      await withSaveTimeout(() => db.settings.update('default', { onboardingCompleted: true }))
+      await withSaveTimeout(() =>
+        db.settings.update('default', { onboardingCompleted: true, seenHighlights: HIGHLIGHTS_ID }),
+      )
       onDone()
     } catch (err) {
       setImportError(t('settings.backup.restoreError', { message: describeSaveError(err) }))
@@ -95,6 +111,7 @@ export function SetupScheduleModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!treatmentName.trim() || saving) return
     setSaving(true)
     setSaveError(null)
     try {
@@ -111,6 +128,7 @@ export function SetupScheduleModal({
       }
       await withSaveTimeout(() =>
         initializeInjectionSchedule({
+          profiles: firstLaunch ? ids : undefined,
           treatmentName,
           nextInjectionDate: nextDate,
           cycleDays,
@@ -126,13 +144,64 @@ export function SetupScheduleModal({
   }
 
   return (
-    <div className="rounded-3xl bg-[#FFFCF8]/90 dark:bg-slate-900 border border-amber-200/60 dark:border-slate-800 p-5 shadow-sm">
+    <div
+      ref={frame}
+      tabIndex={-1}
+      role={firstLaunch ? 'dialog' : undefined}
+      aria-modal={firstLaunch || undefined}
+      aria-label={firstLaunch ? l('Première ouverture', 'First launch') : undefined}
+      className={
+        'rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 sm:p-5 shadow-sm outline-none ' +
+        (firstLaunch ? 'max-h-[92dvh] overflow-y-auto overscroll-contain' : '')
+      }
+    >
       {firstLaunch && (
-        <div className="mb-4 space-y-3">
-          <LanguageSwitcher />
+        <div className="flex items-center gap-3 mb-4">
+          {step > 1 && (
+            <button
+              type="button"
+              disabled={saving}
+              aria-label={l('Retour', 'Back')}
+              className="bg-teal-50 text-teal-800 rounded-xl p-2"
+              onClick={() => go(step - 1)}
+            >
+              <ArrowLeft size={18} />
+            </button>
+          )}
+          <span className="text-xs font-bold text-teal-700 dark:text-teal-300" aria-live="polite">
+            {l('Étape', 'Step')} {step} / 3
+          </span>
+          <div className="flex gap-1.5 flex-1">
+            {[1, 2, 3].map((n) => (
+              <span
+                key={n}
+                className={
+                  'h-1.5 rounded-full flex-1 ' +
+                  (n <= step ? 'bg-teal-600' : 'bg-slate-200 dark:bg-slate-700')
+                }
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="space-y-4">
+          <div className="text-center rounded-2xl bg-gradient-to-b from-teal-50 dark:from-teal-950 pt-5">
+            <img src="./logo-round.png" alt="" className="w-20 h-20 rounded-full mx-auto mb-3 shadow-sm" />
+            <h2 className="font-extrabold text-xl">
+              {l('Bienvenue dans', 'Welcome to')}
+              <span className="block text-2xl text-teal-700 dark:text-teal-300">MICI Compagnon</span>
+            </h2>
+          </div>
           <p className="text-center text-xs font-semibold text-teal-700 dark:text-teal-300">
             {t('app.slogan')}
           </p>
+          <LanguageSwitcher />
+          <button type="button" className={primary} disabled={importing} onClick={() => go(2)}>
+            {l('Commencer', 'Get started')}
+            <ArrowRight size={17} />
+          </button>
           <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-900/20 border border-teal-200/70 dark:border-teal-800/50 p-3 space-y-2">
             <div className="flex items-start gap-2.5">
               <FileUp className="w-4 h-4 mt-0.5 text-teal-600 dark:text-teal-400 shrink-0" />
@@ -167,109 +236,141 @@ export function SetupScheduleModal({
           </div>
         </div>
       )}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="p-2.5 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
-          <CalendarCheck2 className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {t('setup.title')}
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {t('setup.subtitle')}
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="setup-treatment"
-            className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
-          >
-            {t('treatment.main')}
-          </label>
-          <TreatmentSelect
-            id="setup-treatment"
-            value={treatmentName}
-            isCustom={treatmentIsCustom}
-            onChange={({ name, isCustom, preset }) => {
-              setTreatmentName(name)
-              setTreatmentIsCustom(isCustom)
-              if (preset) setCycleDays(preset.cycleDays)
-            }}
-            required
-          />
-        </div>
-
-        {firstLaunch && (
-          <SecondaryTreatmentFields
-            id="setup-secondary-treatment"
-            value={secondary}
-            onChange={setSecondary}
-          />
-        )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-              {isOralTreatment(treatmentName)
-                ? t('treatment.nextDose')
-                : t('treatment.nextInjection')}
-            </label>
-            <input
-              type="date"
-              value={nextDate}
-              onChange={(e) => setNextDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-              {t('treatment.mainCycle')}
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={cycleDays}
-              onChange={(e) => setCycleDays(Number(e.target.value))}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
-              required
-            />
-          </div>
-        </div>
-
-        {!isOralTreatment(treatmentName) && (
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              {t('setup.lastSite')}
-            </label>
-            <InjectionSiteSelector value={lastSite} onChange={setLastSite} />
-          </div>
-        )}
-
-        <SaveError message={saveError} />
-
-        <div className="flex gap-2.5 pt-1">
-          {onCancel && (
+      {step === 2 && (
+        <div className="space-y-3">
+          <h2 className="text-xl font-extrabold">{l('Mon profil santé', 'Health profile')}</h2>
+          <HealthProfile ids={ids} change={setIds} inline cards />
+          <div className="grid grid-cols-2 gap-2 sticky bottom-0 bg-white dark:bg-slate-900 rounded-2xl">
+            {' '}
             <button
               type="button"
-              onClick={onCancel}
-              className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
+              className="w-full text-xs font-semibold text-slate-600 dark:text-slate-300 py-2"
+              onClick={() => {
+                setIds([])
+                go(3)
+              }}
             >
-              {t('common.cancel')}
+              {l('Passer cette étape', 'Skip this step')}
+            </button>{' '}
+            <button className={primary} type="button" onClick={() => go(3)}>
+              {l('Continuer', 'Continue')}
+              <ArrowRight size={17} />
             </button>
-          )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex-1 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
-          >
-            {saving ? t('setup.submitting') : t('setup.submit')}
-          </button>
+          </div>
         </div>
-      </form>
+      )}
+      {step === 3 && (
+        <>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2.5 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
+              <CalendarCheck2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                {firstLaunch ? l('Mon traitement', 'My treatment') : t('setup.title')}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('setup.subtitle')}</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div>
+              <label
+                htmlFor="setup-treatment"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1"
+              >
+                {t('treatment.main')}
+              </label>
+              <TreatmentSelect
+                id="setup-treatment"
+                value={treatmentName}
+                isCustom={treatmentIsCustom}
+                onChange={({ name, isCustom, preset }) => {
+                  setTreatmentName(name)
+                  setTreatmentIsCustom(isCustom)
+                  if (preset) setCycleDays(preset.cycleDays)
+                }}
+                required
+              />
+            </div>
+
+            {(!firstLaunch || !!treatmentName.trim()) && (
+              <>
+                {firstLaunch && (
+                  <SecondaryTreatmentFields
+                    id="setup-secondary-treatment"
+                    value={secondary}
+                    onChange={setSecondary}
+                  />
+                )}
+                <div className="grid grid-cols-1 min-[370px]:grid-cols-2 gap-3 items-end">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                      {isOralTreatment(treatmentName)
+                        ? t('treatment.nextDose')
+                        : t('treatment.nextInjection')}
+                    </label>
+                    <input
+                      type="date"
+                      value={nextDate}
+                      onChange={(e) => setNextDate(e.target.value)}
+                      className="min-w-0 w-full px-2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                      {t('treatment.mainCycle')}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={cycleDays}
+                      onChange={(e) => setCycleDays(Number(e.target.value))}
+                      className="min-w-0 w-full px-2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {!isOralTreatment(treatmentName) && (
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                      {t('setup.lastSite')}
+                    </label>
+                    <InjectionSiteSelector value={lastSite} onChange={setLastSite} />
+                  </div>
+                )}
+              </>
+            )}
+            <SaveError message={saveError} />
+
+            <div className="flex gap-2.5 pt-1">
+              {onCancel && (
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  {t('common.cancel')}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={saving || !treatmentName.trim()}
+                className="flex-1 py-3 rounded-xl disabled:opacity-50 bg-teal-700 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
+              >
+                {saving
+                  ? t('setup.submitting')
+                  : firstLaunch
+                    ? l('Découvrir mon application', 'Explore my app')
+                    : t('setup.submit')}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
     </div>
   )
 }

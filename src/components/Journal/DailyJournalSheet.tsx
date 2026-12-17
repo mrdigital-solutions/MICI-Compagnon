@@ -1,3 +1,6 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { DailyDetails } from '../HealthProfile'
+import { modulesFor, cleanDetails, type Details } from '../../utils/profile'
 import { FREE_HISTORY_DAYS, isWithinFreeHistory, usePremium } from '../../utils/premium'
 import { PremiumLock } from '../Premium/PremiumLock'
 import { Check, Droplets, Flame, Gauge, Minus, Plus, Scale, Thermometer, Utensils, X } from 'lucide-react'
@@ -18,7 +21,7 @@ import {
   type StoolConsistency,
 } from '../../types'
 import { formatDate } from '../../utils/dateUtils'
-import { HBI_LEVEL_STYLES, computeHbi, getHbiLevel } from '../../utils/hbi'
+import { computeHbi } from '../../utils/hbi'
 
 interface DailyJournalFormProps {
   dateKey: string
@@ -63,23 +66,18 @@ export function DailyJournalForm(props: DailyJournalFormProps) {
   const premium = usePremium()
   if (!premium && !isWithinFreeHistory(props.dateKey)) {
     return (
-      <PremiumLock
-        feature="history"
-        compact
-        text={t('premium.lockedHistory', { days: FREE_HISTORY_DAYS })}
-      />
+      <PremiumLock feature="history" compact text={t('premium.lockedHistory', { days: FREE_HISTORY_DAYS })} />
     )
   }
   return <DailyJournalFormInner {...props} />
 }
 
-function DailyJournalFormInner({
-  dateKey,
-  onSaved,
-  onClose,
-  isModal = false,
-}: DailyJournalFormProps) {
+function DailyJournalFormInner({ dateKey, onSaved, onClose, isModal = false }: DailyJournalFormProps) {
   const { t } = useI18n()
+  const ids = useLiveQuery(async () => (await db.settings.get('default'))?.profiles ?? [], [])
+  const modules = modulesFor(ids)
+  const [details, setDetails] = useState<Details>({})
+  const [previous, setPrevious] = useState<DailyEntry>()
   const [digestivePain, setDigestivePain] = useState(0)
   const [jointPain, setJointPain] = useState(0)
   const [fatigue, setFatigue] = useState(0)
@@ -107,6 +105,8 @@ function DailyJournalFormInner({
     let active = true
     db.dailyEntries.get(dateKey).then((entry: DailyEntry | undefined) => {
       if (!active) return
+      setPrevious(entry)
+      setDetails(cleanDetails(entry?.details))
       if (entry) {
         setDigestivePain(entry.digestivePain)
         setJointPain(entry.jointPain)
@@ -164,9 +164,7 @@ function DailyJournalFormInner({
   }
 
   function toggleFood(food: string) {
-    setSuspectedFoods((prev) =>
-      prev.includes(food) ? prev.filter((f) => f !== food) : [...prev, food],
-    )
+    setSuspectedFoods((prev) => (prev.includes(food) ? prev.filter((f) => f !== food) : [...prev, food]))
   }
 
   function handleAddCustomFood() {
@@ -185,7 +183,6 @@ function DailyJournalFormInner({
   const weightKg = parseWeight(weightInput)
   const weightInvalid = weightInput.trim() !== '' && weightKg === undefined
   const hbi = computeHbi({ fatigue, digestivePain, jointPain, stoolCount, stoolConsistency, crohnSigns })
-  const hbiLevel = getHbiLevel(hbi.score)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -195,25 +192,29 @@ function DailyJournalFormInner({
     try {
       await withSaveTimeout(() =>
         upsertDailyEntry({
-        date: dateKey,
-        digestivePain,
-        jointPain,
-        fatigue,
-        migraine,
-        feverOrInfection,
-        stoolCount,
-        stoolConsistency,
-        nocturnalStools,
-        bloodInStools,
-        mood,
-        sleepQuality,
-        waterGlasses,
-        suspectedFoods,
-        weightKg,
-        crohnSigns,
-        tags,
-        notes: notes.trim(),
-      }),
+          date: dateKey,
+          details: cleanDetails(details),
+          digestiveLogged: modules.digestive || (!!previous && previous.digestiveLogged !== false),
+          // Sans profil choisi : non précisé, pour que la journée compte si Crohn est choisi plus tard
+          crohnLogged: ids?.length ? modules.crohn || previous?.crohnLogged === true : previous?.crohnLogged,
+          digestivePain,
+          jointPain,
+          fatigue,
+          migraine,
+          feverOrInfection,
+          stoolCount: modules.digestive ? stoolCount : previous?.stoolCount,
+          stoolConsistency: modules.digestive ? stoolConsistency : previous?.stoolConsistency,
+          nocturnalStools,
+          bloodInStools,
+          mood,
+          sleepQuality,
+          waterGlasses,
+          suspectedFoods,
+          weightKg,
+          crohnSigns,
+          tags,
+          notes: notes.trim(),
+        }),
       )
       setSavedToast(true)
       setTimeout(() => setSavedToast(false), 1800)
@@ -254,153 +255,151 @@ function DailyJournalFormInner({
             value: migraine,
             setter: setMigraine,
           },
-        ].map((item) => (
-          <div key={item.label} className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                {item.label}
-              </span>
-              <span
-                className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${getBadgeColor(
-                  item.value,
-                )}`}
-              >
-                {item.value}/5 · {t(`journal.level.${SLIDER_LEVELS[item.value] ?? 0}`)}
-              </span>
+        ]
+          .filter((_, i) => i !== 0 || modules.digestive)
+          .map((item) => (
+            <div key={item.label} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{item.label}</span>
+                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${getBadgeColor(item.value)}`}>
+                  {item.value}/5 · {t(`journal.level.${SLIDER_LEVELS[item.value] ?? 0}`)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={5}
+                step={1}
+                value={item.value}
+                aria-label={item.label}
+                onChange={(e) => item.setter(Number(e.target.value))}
+                className={`w-full symptom-slider ${getSliderColor(item.value)}`}
+              />
+              <div className="flex justify-between text-[10px] text-slate-400 px-1">
+                <span>0</span>
+                <span>1</span>
+                <span>2</span>
+                <span>3</span>
+                <span>4</span>
+                <span>5</span>
+              </div>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={5}
-              step={1}
-              value={item.value}
-              aria-label={item.label}
-              onChange={(e) => item.setter(Number(e.target.value))}
-              className={`w-full symptom-slider ${getSliderColor(item.value)}`}
-            />
-            <div className="flex justify-between text-[10px] text-slate-400 px-1">
-              <span>0</span>
-              <span>1</span>
-              <span>2</span>
-              <span>3</span>
-              <span>4</span>
-              <span>5</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Transit & Selles */}
-      <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {t('journal.stools')}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setStoolCount((c) => Math.max(0, c - 1))}
-              className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
-              aria-label={t('journal.fewerStools')}
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <span className="w-8 text-center text-sm font-extrabold text-slate-900 dark:text-white">
-              {stoolCount}
-            </span>
-            <button
-              type="button"
-              onClick={() => setStoolCount((c) => c + 1)}
-              className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
-              aria-label={t('journal.moreStools')}
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-4 gap-1.5">
-          {STOOL_CONSISTENCIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setStoolConsistency(c)}
-              className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors ${
-                stoolConsistency === c
-                  ? c === 'liquide'
-                    ? 'bg-amber-500 text-white border-amber-500'
-                    : 'bg-teal-600 text-white border-teal-600'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {t(`journal.stool.${c}`)}
-            </button>
           ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setNocturnalStools((v) => !v)}
-            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-              nocturnalStools
-                ? 'bg-amber-500/15 border-amber-400 text-amber-800 dark:text-amber-300'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {t('journal.nocturnalStools')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setBloodInStools((v) => !v)}
-            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-              bloodInStools
-                ? 'bg-rose-500/15 border-rose-400 text-rose-700 dark:text-rose-300'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {t('journal.blood')}
-          </button>
-        </div>
       </div>
 
-      {/* Signes associés (score de Harvey-Bradshaw) */}
-      <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-2.5">
-        <div>
-          <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {t('journal.signs')}
-          </span>
-          <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-            {t('journal.signsHelp')}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {CROHN_SIGNS.map((sign) => {
-            const active = crohnSigns.includes(sign.id)
-            return (
+      <DailyDetails key={dateKey} ids={ids ?? []} value={details} change={setDetails} />
+      {modules.digestive && (
+        <>
+          {/* Transit & Selles */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {t('journal.stools')}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStoolCount((c) => Math.max(0, c - 1))}
+                  className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  aria-label={t('journal.fewerStools')}
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="w-8 text-center text-sm font-extrabold text-slate-900 dark:text-white">
+                  {stoolCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStoolCount((c) => c + 1)}
+                  className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  aria-label={t('journal.moreStools')}
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {STOOL_CONSISTENCIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setStoolConsistency(c)}
+                  className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors ${
+                    stoolConsistency === c
+                      ? c === 'liquide'
+                        ? 'bg-amber-500 text-white border-amber-500'
+                        : 'bg-teal-600 text-white border-teal-600'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t(`journal.stool.${c}`)}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <button
-                key={sign.id}
                 type="button"
-                title={sign.hint && t(sign.hint)}
-                onClick={() => toggleSign(sign.id)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                  active
-                    ? 'bg-rose-500/15 border-rose-400 text-rose-700 dark:text-rose-300'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                onClick={() => setNocturnalStools((v) => !v)}
+                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                  nocturnalStools
+                    ? 'bg-amber-500/15 border-amber-400 text-amber-800 dark:text-amber-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                 }`}
               >
-                {t(`journal.sign.${sign.id}`)}
+                {t('journal.nocturnalStools')}
               </button>
-            )
-          })}
-        </div>
-        {crohnSigns.includes('uveite') && (
-          <p className="text-[11px] text-rose-700 dark:text-rose-300">
-            {t('journal.uveitisWarning')}
-          </p>
-        )}
-      </div>
+              <button
+                type="button"
+                onClick={() => setBloodInStools((v) => !v)}
+                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                  bloodInStools
+                    ? 'bg-rose-500/15 border-rose-400 text-rose-700 dark:text-rose-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t('journal.blood')}
+              </button>
+            </div>
+          </div>
 
+          {/* Signes associés (score de Harvey-Bradshaw) */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-2.5">
+            <div>
+              <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {t('journal.signs')}
+              </span>
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                {t('journal.signsHelp')}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {CROHN_SIGNS.map((sign) => {
+                const active = crohnSigns.includes(sign.id)
+                return (
+                  <button
+                    key={sign.id}
+                    type="button"
+                    title={sign.hint && t(sign.hint)}
+                    onClick={() => toggleSign(sign.id)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-rose-500/15 border-rose-400 text-rose-700 dark:text-rose-300'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {t(`journal.sign.${sign.id}`)}
+                  </button>
+                )
+              })}
+            </div>
+            {crohnSigns.includes('uveite') && (
+              <p className="text-[11px] text-rose-700 dark:text-rose-300">{t('journal.uveitisWarning')}</p>
+            )}
+          </div>
+        </>
+      )}
       {/* Poids */}
       <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60">
         <span className="flex items-center gap-2.5">
@@ -430,9 +429,7 @@ function DailyJournalFormInner({
         </span>
       </label>
       {weightInvalid && (
-        <p className="-mt-3 text-[11px] text-rose-600 dark:text-rose-400">
-          {t('journal.weightInvalid')}
-        </p>
+        <p className="-mt-3 text-[11px] text-rose-600 dark:text-rose-400">{t('journal.weightInvalid')}</p>
       )}
 
       {/* Fever / Infection toggle */}
@@ -457,9 +454,7 @@ function DailyJournalFormInner({
           </div>
           <div className="text-left">
             <p className="text-sm font-semibold">{t('journal.fever')}</p>
-            <p className="text-[11px] opacity-80">
-              {t('journal.feverHelp')}
-            </p>
+            <p className="text-[11px] opacity-80">{t('journal.feverHelp')}</p>
           </div>
         </div>
         <div
@@ -554,58 +549,61 @@ function DailyJournalFormInner({
         </div>
       </div>
 
-      {/* Aliments suspectés */}
-      <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/50 border border-amber-200/60 dark:border-slate-700/60 space-y-2.5">
-        <div className="flex items-center gap-1.5">
-          <Utensils className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-            {t('journal.foods')}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {allDisplayFoods.map((food) => {
-            const active = suspectedFoods.includes(food)
-            return (
+      {modules.digestive && (
+        <>
+          {/* Aliments suspectés */}
+          <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/50 border border-amber-200/60 dark:border-slate-700/60 space-y-2.5">
+            <div className="flex items-center gap-1.5">
+              <Utensils className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                {t('journal.foods')}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {allDisplayFoods.map((food) => {
+                const active = suspectedFoods.includes(food)
+                return (
+                  <button
+                    key={food}
+                    type="button"
+                    onClick={() => toggleFood(food)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-amber-500 text-white border-amber-500'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {displayFood(food)}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={customFood}
+                onChange={(e) => setCustomFood(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddCustomFood()
+                  }
+                }}
+                placeholder={t('journal.foodPlaceholder')}
+                className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+              />
               <button
-                key={food}
                 type="button"
-                onClick={() => toggleFood(food)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                  active
-                    ? 'bg-amber-500 text-white border-amber-500'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                }`}
+                onClick={handleAddCustomFood}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-800 dark:text-amber-300 hover:bg-amber-500/30"
+                aria-label={t('journal.addFood')}
               >
-                {displayFood(food)}
+                <Plus className="w-4 h-4" />
               </button>
-            )
-          })}
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={customFood}
-            onChange={(e) => setCustomFood(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                handleAddCustomFood()
-              }
-            }}
-            placeholder={t('journal.foodPlaceholder')}
-            className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
-          />
-          <button
-            type="button"
-            onClick={handleAddCustomFood}
-            className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-800 dark:text-amber-300 hover:bg-amber-500/30"
-            aria-label={t('journal.addFood')}
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
+            </div>
+          </div>
+        </>
+      )}
       {/* Quick tags */}
       <div>
         <div className="flex items-center gap-1.5 mb-2">
@@ -672,34 +670,30 @@ function DailyJournalFormInner({
         />
       </div>
 
-      {/* Score de Harvey-Bradshaw estimé */}
-      <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Gauge className="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400" />
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {t('hbi.title')}
-            </p>
-            <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-              {t('journal.hbiHelp')}
-            </p>
+      {modules.crohn && (
+        <>
+          {/* Score de Harvey-Bradshaw estimé */}
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Gauge className="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t('hbi.title')}</p>
+                <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                  {t('journal.hbiHelp')}
+                </p>
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <p className="text-xl font-extrabold text-slate-900 dark:text-white">{hbi.score}</p>
+            </div>
           </div>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="text-xl font-extrabold text-slate-900 dark:text-white">{hbi.score}</p>
-          <span
-            className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${HBI_LEVEL_STYLES[hbiLevel.level]}`}
-          >
-            {hbiLevel.label}
-          </span>
-        </div>
-      </div>
-
+        </>
+      )}
       <SaveError message={saveError} />
 
       <button
         type="submit"
-        disabled={saving || weightInvalid}
+        disabled={!ids || saving || weightInvalid}
         className="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2"
       >
         {savedToast ? (

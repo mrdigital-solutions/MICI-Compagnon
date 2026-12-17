@@ -1,4 +1,14 @@
+import { HealthProfile } from '../HealthProfile'
+import { profileLabel, cleanProfiles } from '../../utils/profile'
 import {
+  HeartPulse,
+  Pill,
+  CalendarDays,
+  ChevronDown,
+  Database,
+  Info,
+  Settings2,
+  type LucideIcon,
   Bell,
   BellOff,
   Coffee,
@@ -15,11 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import {
-  APP_VERSION,
-  COPYRIGHT,
-  DONATION_URL,
-} from '../../config/support'
+import { APP_VERSION, COPYRIGHT, DONATION_URL } from '../../config/support'
 import { saveBlob } from '../../utils/native'
 import { webPremiumEnabled } from '../../utils/webPremium'
 import { donationsAllowed, isPlayApp, PRIVACY_URL, webDevice } from '../../utils/platform'
@@ -68,6 +74,47 @@ import { RichText } from '../Common/RichText'
 import { SecondaryTreatmentFields } from '../Treatment/SecondaryTreatmentFields'
 import { TreatmentSelect } from '../Treatment/TreatmentSelect'
 
+function SettingsGroup({
+  icon: Icon,
+  tone,
+  title,
+  hint,
+  children,
+}: {
+  icon: LucideIcon
+  tone: string
+  title: string
+  hint: string
+  children: React.ReactNode
+}) {
+  return (
+    <details
+      name="preferences"
+      className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-700 shadow-sm open:border-teal-300 dark:open:border-teal-700"
+      onToggle={(event) => {
+        const el = event.currentTarget
+        if (el.open)
+          requestAnimationFrame(() => {
+            if (el.open) el.scrollIntoView({ block: 'start' })
+          })
+      }}
+    >
+      <summary className="flex items-center cursor-pointer gap-3 p-3 list-none [&::-webkit-details-marker]:hidden">
+        <span className={'p-2.5 rounded-xl shrink-0 ' + tone}>
+          <Icon size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-sm">{title}</span>
+          <span className="block truncate text-xs mt-0.5 text-slate-500 dark:text-slate-400">{hint}</span>
+        </span>
+        <ChevronDown size={18} className="text-slate-400 group-open:rotate-180 shrink-0" />
+      </summary>
+      <div className="border-t border-slate-100 dark:border-slate-800 p-3.5 space-y-3 text-sm">
+        {children}
+      </div>
+    </details>
+  )
+}
 interface SettingsModalProps {
   settings: AppSettings
   onClose: () => void
@@ -77,29 +124,19 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   const premium = usePremium()
   const trialDays = useTrialDaysLeft()
   const { language, t, tn } = useI18n()
+  const [ids, setIds] = useState(() => cleanProfiles(settings.profiles))
   const [treatmentName, setTreatmentName] = useState(settings.treatmentName)
-  const [treatmentIsCustom, setTreatmentIsCustom] = useState(
-    () => !isPresetTreatment(settings.treatmentName),
-  )
+  const [treatmentIsCustom, setTreatmentIsCustom] = useState(() => !isPresetTreatment(settings.treatmentName))
   const [cycleDays, setCycleDays] = useState(settings.cycleDays)
-  const [secondaryTreatmentName, setSecondaryTreatmentName] = useState(
-    settings.secondaryTreatmentName ?? '',
-  )
+  const [secondaryTreatmentName, setSecondaryTreatmentName] = useState(settings.secondaryTreatmentName ?? '')
   const [secondaryIsCustom, setSecondaryIsCustom] = useState(
     () =>
-      Boolean(settings.secondaryTreatmentName) &&
-      !isPresetTreatment(settings.secondaryTreatmentName ?? ''),
+      Boolean(settings.secondaryTreatmentName) && !isPresetTreatment(settings.secondaryTreatmentName ?? ''),
   )
-  const [secondaryCycleDays, setSecondaryCycleDays] = useState(
-    settings.secondaryCycleDays ?? 7,
-  )
-  const [secondaryNextDate, setSecondaryNextDate] = useState(
-    settings.secondaryNextDate ?? '',
-  )
+  const [secondaryCycleDays, setSecondaryCycleDays] = useState(settings.secondaryCycleDays ?? 7)
+  const [secondaryNextDate, setSecondaryNextDate] = useState(settings.secondaryNextDate ?? '')
   const [penStock, setPenStock] = useState(settings.penStock ?? 2)
-  const [nextDoctorAppointment, setNextDoctorAppointment] = useState(
-    settings.nextDoctorAppointment ?? '',
-  )
+  const [nextDoctorAppointment, setNextDoctorAppointment] = useState(settings.nextDoctorAppointment ?? '')
   const [nextLabDate, setNextLabDate] = useState(settings.nextLabDate ?? '')
   const [reminderDayBefore, setReminderDayBefore] = useState(settings.reminderDayBefore)
   const [reminderSameDay, setReminderSameDay] = useState(settings.reminderSameDay)
@@ -163,24 +200,27 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
       // 2 stylos par prise : les prises prévues passent à une paire de sites (une injection de chaque côté)
       await withSaveTimeout(() => applyPensPerDoseToPlanned(pensPerDose))
     }
-    await withSaveTimeout(() => db.settings.update('default', {
-      treatmentName: nextTreatment,
-      secondaryTreatmentName: secondaryTreatmentName.trim() || undefined,
-      secondaryCycleDays: secondaryTreatmentName.trim() ? secondaryCycleDays : undefined,
-      secondaryNextDate:
-        secondaryTreatmentName.trim() && secondaryNextDate
-          ? secondaryNextDate
-          : secondaryTreatmentName.trim()
-            ? getTodayKey()
-            : undefined,
-      penStock,
-      nextDoctorAppointment: nextDoctorAppointment || undefined,
-      nextLabDate: nextLabDate || undefined,
-      reminderDayBefore,
-      reminderSameDay,
-      reminderHour,
-      patientSex: patientSex || undefined,
-    }))
+    await withSaveTimeout(() =>
+      db.settings.update('default', {
+        profiles: ids,
+        treatmentName: nextTreatment,
+        secondaryTreatmentName: secondaryTreatmentName.trim() || undefined,
+        secondaryCycleDays: secondaryTreatmentName.trim() ? secondaryCycleDays : undefined,
+        secondaryNextDate:
+          secondaryTreatmentName.trim() && secondaryNextDate
+            ? secondaryNextDate
+            : secondaryTreatmentName.trim()
+              ? getTodayKey()
+              : undefined,
+        penStock,
+        nextDoctorAppointment: nextDoctorAppointment || undefined,
+        nextLabDate: nextLabDate || undefined,
+        reminderDayBefore,
+        reminderSameDay,
+        reminderHour,
+        patientSex: patientSex || undefined,
+      }),
+    )
   }
 
   async function handleEnableNotifications() {
@@ -223,9 +263,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
       setPendingBackup(null)
       setFeedback(t('settings.backup.restored'))
     } catch (err) {
-      setFeedback(
-        t('settings.backup.restoreError', { message: describeSaveError(err) }),
-      )
+      setFeedback(t('settings.backup.restoreError', { message: describeSaveError(err) }))
     } finally {
       setImporting(false)
     }
@@ -246,36 +284,33 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   async function handleResetAll() {
     try {
       await withSaveTimeout(() =>
-        db.transaction(
-      'rw',
-      db.injections,
-      db.dailyEntries,
-      db.labResults,
-      db.settings,
-      async () => {
-        await Promise.all([
-          db.injections.clear(),
-          db.dailyEntries.clear(),
-          db.labResults.clear(),
-          db.settings.clear(),
-        ])
-      },
-    )
+        db.transaction('rw', db.injections, db.dailyEntries, db.labResults, db.settings, async () => {
+          await Promise.all([
+            db.injections.clear(),
+            db.dailyEntries.clear(),
+            db.labResults.clear(),
+            db.settings.clear(),
+          ])
+        }),
       )
     } catch (err) {
       setFeedback(describeSaveError(err))
       return
     }
+    localStorage.removeItem('mici.bubble.v1')
     clearLanguage()
     window.location.reload()
   }
 
+  const en = language === 'en'
+  const l = (fr: string, eng: string) => (en ? eng : fr)
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
-      <div className="w-full max-w-md max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="w-full max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between shrink-0 px-5 py-3 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            {t('settings.title')}
+            <Settings2 size={20} className="inline mr-2 text-teal-600" />
+            {t('header.settings')}
           </h2>
           <button
             type="button"
@@ -287,7 +322,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
           </button>
         </div>
 
-        <div className="p-5 space-y-5 overflow-y-auto">
+        <div className="min-h-0 p-3 sm:p-4 overflow-y-auto overscroll-contain space-y-2.5 bg-[#f1f8f6] dark:bg-slate-950 text-slate-800 dark:text-slate-100 [scroll-padding-top:12px]">
           {showReschedule ? (
             <SetupScheduleModal
               initialTreatmentName={settings.treatmentName}
@@ -298,44 +333,40 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
           ) : (
             <>
               <LanguageSwitcher />
-
-              {premiumEnabled() && (
-                <button
-                  type="button"
-                  onClick={() => openPaywall('settings')}
-                  className="w-full flex items-center gap-3 p-3.5 rounded-2xl text-left border border-amber-300/60 dark:border-amber-700/40 bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-amber-950/25 dark:to-slate-900"
-                >
-                  <div className="p-2 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shrink-0">
-                    <Crown className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{t('premium.title')}</p>
-                    <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
-                      {trialDays > 0
-                        ? tn('trial.settingsLine', trialDays)
-                        : premium
-                          ? t('premium.active')
-                          : t('premium.settingsText')}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 text-[10px] font-bold px-2 py-1 rounded-full ${
-                      premium && trialDays === 0
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-amber-400 text-amber-950'
-                    }`}
+              <SettingsGroup
+                icon={HeartPulse}
+                tone="bg-teal-100 text-teal-800"
+                title={l('Mon profil santé', 'Health profile')}
+                hint={
+                  ids.map((k) => profileLabel(k,en)).join(' · ') ||
+                  l('Personnaliser mon journal', 'Personalise my journal')
+                }
+              >
+                <HealthProfile ids={ids} change={setIds} inline />
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    {t('settings.sex')}
+                  </label>
+                  <select
+                    value={patientSex}
+                    onChange={(e) => setPatientSex(e.target.value as PatientSex | '')}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
                   >
-                    {trialDays > 0
-                      ? t('trial.badge')
-                      : premium
-                        ? t('premium.settingsActive')
-                        : t('premium.discover')}
-                  </span>
-                </button>
-              )}
-
-              {/* Treatment & cycle (grouped cleanly at the top) */}
-              <div className="space-y-3">
+                    <option value="">{t('settings.sexNone')}</option>
+                    <option value="F">{t('settings.female')}</option>
+                    <option value="M">{t('settings.male')}</option>
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('settings.sexHelp')}
+                  </p>
+                </div>
+              </SettingsGroup>
+              <SettingsGroup
+                icon={Pill}
+                tone="bg-violet-100 text-violet-800"
+                title={l('Mes traitements', 'Treatments')}
+                hint={treatmentName + ' · ' + cycleDays + l(' j', ' d')}
+              >
                 <div>
                   <label
                     htmlFor="settings-treatment"
@@ -441,69 +472,66 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     </p>
                   </div>
                 )}
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {t('settings.stockAndAppointments')}
-                  </p>
-                  {!isOralTreatment(treatmentName) && (
-                    <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                      <span>{t('settings.pens')}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={penStock}
-                        onChange={(e) => setPenStock(Number(e.target.value))}
-                        className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-center"
-                      />
-                    </label>
-                  )}
+              </SettingsGroup>
+              <SettingsGroup
+                icon={CalendarDays}
+                tone="bg-orange-100 text-orange-800"
+                title={
+                  isOralTreatment(treatmentName)
+                    ? l('Rendez-vous', 'Appointments')
+                    : l('Stock et rendez-vous', 'Stock and appointments')
+                }
+                hint={l('Consultation et prise de sang', 'Visit and blood test')}
+              >
+                {!isOralTreatment(treatmentName) && (
                   <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                    <span className="min-w-0 leading-snug">{t('settings.nextGastro')}</span>
+                    <span>{t('settings.pens')}</span>
                     <input
-                      type="date"
-                      value={nextDoctorAppointment}
-                      onChange={(e) => setNextDoctorAppointment(e.target.value)}
-                      className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={penStock}
+                      onChange={(e) => setPenStock(Number(e.target.value))}
+                      className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-center"
                     />
                   </label>
-                  <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                    <span className="min-w-0 leading-snug">{t('settings.nextBloodTest')}</span>
-                    <input
-                      type="date"
-                      value={nextLabDate}
-                      onChange={(e) => setNextLabDate(e.target.value)}
-                      className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
-                    />
-                  </label>
-                  <p className="px-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                    {t('settings.moreAppointments')}
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                    {t('settings.sex')}
-                  </label>
-                  <select
-                    value={patientSex}
-                    onChange={(e) => setPatientSex(e.target.value as PatientSex | '')}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
-                  >
-                    <option value="">{t('settings.sexNone')}</option>
-                    <option value="F">{t('settings.female')}</option>
-                    <option value="M">{t('settings.male')}</option>
-                  </select>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {t('settings.sexHelp')}
-                  </p>
-                </div>
-              </div>
-
-              {/* Reminders */}
-              <div className="space-y-2.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {t('settings.reminders')}
+                )}
+                <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
+                  <span className="min-w-0 leading-snug">{t('settings.nextGastro')}</span>
+                  <input
+                    type="date"
+                    value={nextDoctorAppointment}
+                    onChange={(e) => setNextDoctorAppointment(e.target.value)}
+                    className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
+                  <span className="min-w-0 leading-snug">{t('settings.nextBloodTest')}</span>
+                  <input
+                    type="date"
+                    value={nextLabDate}
+                    onChange={(e) => setNextLabDate(e.target.value)}
+                    className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
+                  />
+                </label>
+                <p className="px-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                  {t('settings.moreAppointments')}
                 </p>
+              </SettingsGroup>
+              <SettingsGroup
+                icon={Bell}
+                tone="bg-sky-100 text-sky-800"
+                title={t('settings.reminders')}
+                hint={
+                  [
+                    reminderDayBefore ? l('La veille','Day before') : '',
+                    reminderSameDay ? l('Jour J','Same day') : '',
+                    reminderDayBefore || reminderSameDay ? reminderHour : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || l('Désactivés', 'Off')
+                }
+              >
                 <label className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
                   <span>{t('settings.reminderDayBefore')}</span>
                   <input
@@ -546,9 +574,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       <BellOff className="w-4 h-4 shrink-0" />
                       {t(isPlayApp() ? 'settings.notif.deniedApp' : 'settings.notif.denied')}
                     </p>
-                    <p className="leading-relaxed">
-                      {t('settings.notif.deniedIntro')}
-                    </p>
+                    <p className="leading-relaxed">{t('settings.notif.deniedIntro')}</p>
                     {isPlayApp() ? (
                       <p className="leading-relaxed">
                         <RichText text={t('settings.notif.deniedAndroid')} />
@@ -571,9 +597,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 ) : notifStatus === 'unsupported' ? (
                   <div className="w-full flex items-start gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs leading-relaxed">
                     <BellOff className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      {t('settings.notif.unsupported')}
-                    </span>
+                    <span>{t('settings.notif.unsupported')}</span>
                   </div>
                 ) : (
                   <button
@@ -585,21 +609,13 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     {t('settings.notif.enable')}
                   </button>
                 )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveSettings}
-                className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+              </SettingsGroup>
+              <SettingsGroup
+                icon={Database}
+                tone="bg-emerald-100 text-emerald-800"
+                title={l('Sauvegarde et données', 'Backup and data')}
+                hint={l('Exporter ou restaurer une sauvegarde', 'Export or restore a backup')}
               >
-                {t('settings.save')}
-              </button>
-
-              {/* Backup & Restore */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {t('settings.backup.title')}
-                </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
@@ -628,7 +644,6 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                   {t('settings.backup.help')}
                 </p>
-
                 {pendingBackup && (
                   <div className="p-3 rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/30 space-y-2">
                     <p className="text-xs font-semibold text-rose-900 dark:text-rose-100">
@@ -667,210 +682,316 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       </button>
                     </div>
                   </div>
-                )}
-              </div>
-
-              {feedback && (
-                <p className="text-center text-xs font-semibold text-teal-600 dark:text-teal-400">
-                  {feedback}
-                </p>
-              )}
-
-              {/* Install PWA button (when not already running standalone) */}
-              {!isStandalonePwa() && (
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                  {canInstall && webDevice() !== 'android' && (
+                )}{' '}
+                {/* Reset local data */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                  {!confirmReset ? (
                     <button
                       type="button"
-                      onClick={() => promptPwaInstall()}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 shadow-xs transition-colors"
+                      onClick={() => setConfirmReset(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                     >
-                      <Smartphone className="w-4 h-4" />
-                      {t('settings.install')}
+                      <Trash2 className="w-4 h-4" />
+                      {t('settings.reset')}
+                    </button>
+                  ) : (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                      >
+                        {t('common.cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetAll}
+                        className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                      >
+                        {t('settings.resetConfirm')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </SettingsGroup>
+              <SettingsGroup
+                icon={Info}
+                tone="bg-indigo-100 text-indigo-800"
+                title={l('À propos et aide', 'About and help')}
+                hint={l('Nouveautés, confidentialité et contact', 'Updates, privacy and contact')}
+              >
+                {/* Install PWA button (when not already running standalone) */}
+                {!isStandalonePwa() && (
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                    {canInstall && webDevice() !== 'android' && (
+                      <button
+                        type="button"
+                        onClick={() => promptPwaInstall()}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 shadow-xs transition-colors"
+                      >
+                        <Smartphone className="w-4 h-4" />
+                        {t('settings.install')}
+                      </button>
+                    )}
+                    <InstallHelp />
+                  </div>
+                )}
+
+                {/* Force PWA cache refresh (preserves IndexedDB data) — inutile dans l'appli Google Play */}
+                {!isPlayApp() && (
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
+                    <button
+                      type="button"
+                      onClick={handleForceAppUpdate}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 transition-colors"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      {t('settings.forceUpdate')}
+                    </button>
+                  </div>
+                )}
+                {/* Confidentialité */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <Lock className="w-3.5 h-3.5" />
+                    {t('settings.privacy.title')}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    {t('settings.privacy.text')}
+                  </p>
+                  <a
+                    href={PRIVACY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:underline"
+                  >
+                    {t('settings.privacy.link')}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+
+                {/* Avertissement médical */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    {t('settings.medical.title')}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    {t('settings.medical.text')}
+                  </p>
+                </div>
+
+                {/* Changelog / Nouveautés */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  {update.status !== 'none' && (
+                    <button
+                      type="button"
+                      disabled={update.status === 'downloading'}
+                      onClick={update.status === 'ready' ? installUpdate : startUpdate}
+                      className="w-full flex items-center justify-between gap-2 py-2.5 px-3 mb-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-70 text-white text-xs font-bold transition-colors"
+                    >
+                      <span>{t(`update.${update.status}.title`)}</span>
+                      {update.status !== 'downloading' && <span>{t(`update.${update.status}.button`)}</span>}
                     </button>
                   )}
-                  <InstallHelp />
-                </div>
-              )}
-
-              {/* Force PWA cache refresh (preserves IndexedDB data) — inutile dans l'appli Google Play */}
-              {!isPlayApp() && (
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
                   <button
                     type="button"
-                    onClick={handleForceAppUpdate}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100/70 transition-colors"
+                    onClick={() => setShowChangelog((v) => !v)}
+                    className="w-full flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
-                    <RefreshCw className="w-4 h-4" />
-                    {t('settings.forceUpdate')}
+                    <span>{t('settings.changelog', { version: APP_VERSION })}</span>
+                    <span className="text-teal-600 dark:text-teal-400">
+                      {showChangelog ? t('settings.hide') : t('settings.show')}
+                    </span>
                   </button>
+                  {showChangelog && (
+                    <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/60 space-y-3 text-[11px] text-slate-600 dark:text-slate-300">
+                      {CHANGELOG[language].map((rel) => (
+                        <div key={rel.version} className="space-y-1">
+                          <p className="font-bold text-slate-800 dark:text-slate-100">
+                            {t('settings.version', { version: rel.version })}
+                          </p>
+                          <ul className="list-disc pl-4 space-y-0.5">
+                            {rel.items
+                              .flatMap((item) => {
+                                if (typeof item === 'string') return [item]
+                                if ('playOnly' in item) return isPlayApp() ? [item.playOnly] : []
+                                return webPremiumEnabled() ? [item.webOnly] : []
+                              })
+                              .map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
 
-              {/* Reset local data */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                {!confirmReset ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    {t('settings.reset')}
-                  </button>
-                ) : (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
-                    >
-                      {t('common.cancel')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleResetAll}
-                      className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
-                    >
-                      {t('settings.resetConfirm')}
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Confidentialité */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <Lock className="w-3.5 h-3.5" />
-                  {t('settings.privacy.title')}
-                </p>
-                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  {t('settings.privacy.text')}
-                </p>
-                <a
-                  href={PRIVACY_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:underline"
-                >
-                  {t('settings.privacy.link')}
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-
-              {/* Avertissement médical */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  {t('settings.medical.title')}
-                </p>
-                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  {t('settings.medical.text')}
-                </p>
-              </div>
-
-              {/* Changelog / Nouveautés */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                {update.status !== 'none' && (
-                  <button
-                    type="button"
-                    disabled={update.status === 'downloading'}
-                    onClick={update.status === 'ready' ? installUpdate : startUpdate}
-                    className="w-full flex items-center justify-between gap-2 py-2.5 px-3 mb-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-70 text-white text-xs font-bold transition-colors"
-                  >
-                    <span>{t(`update.${update.status}.title`)}</span>
-                    {update.status !== 'downloading' && <span>{t(`update.${update.status}.button`)}</span>}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowChangelog((v) => !v)}
-                  className="w-full flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  <span>{t('settings.changelog', { version: APP_VERSION })}</span>
-                  <span className="text-teal-600 dark:text-teal-400">
-                    {showChangelog ? t('settings.hide') : t('settings.show')}
-                  </span>
-                </button>
-                {showChangelog && (
-                  <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/60 space-y-3 text-[11px] text-slate-600 dark:text-slate-300">
-                    {CHANGELOG[language].map((rel) => (
-                      <div key={rel.version} className="space-y-1">
-                        <p className="font-bold text-slate-800 dark:text-slate-100">
-                          {t('settings.version', { version: rel.version })}
-                        </p>
-                        <ul className="list-disc pl-4 space-y-0.5">
-                          {rel.items
-                            .flatMap((item) => {
-                              if (typeof item === 'string') return [item]
-                              if ('playOnly' in item) return isPlayApp() ? [item.playOnly] : []
-                              return webPremiumEnabled() ? [item.webOnly] : []
-                            })
-                            .map((item) => (
-                              <li key={item}>{item}</li>
-                            ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Retours et idées */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/60 p-4 space-y-2.5">
-                  <div className="flex items-center gap-2 text-teal-900 dark:text-teal-200">
-                    <MessageCircle className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                    <p className="text-xs font-bold">{t('settings.feedback.title')}</p>
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                    {t('settings.feedback.text', { version: APP_VERSION })}
-                  </p>
-                  <FeedbackLinks source="settings" />
-                </div>
-              </div>
-
-              {/* Support / Donation card (absente de la version Google Play) */}
-              {donationsAllowed() && (
+                {/* Retours et idées */}
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-slate-800/80 dark:to-slate-800 border border-amber-200/60 dark:border-slate-700 p-4 space-y-2.5">
-                    <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
-                      <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <p className="text-xs font-bold">{t('settings.support.title')}</p>
+                  <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/60 p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-teal-900 dark:text-teal-200">
+                      <MessageCircle className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <p className="text-xs font-bold">{t('settings.feedback.title')}</p>
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                      {t('settings.support.text')}
+                      {t('settings.feedback.text', { version: APP_VERSION })}
                     </p>
-                    {DONATION_URL ? (
-                      <a
-                        href={DONATION_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => trackEvent('settings-support-click', 'Paramètres : soutien')}
-                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
-                      >
-                        <Coffee className="w-4 h-4" />
-                        {t('settings.support.button')}
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
-                        {t('settings.support.missing')}
-                      </p>
-                  )}
+                    <FeedbackLinks source="settings" />
+                  </div>
                 </div>
-              </div>
-              )}
 
-              <p className="pt-2 text-center text-xs font-semibold text-teal-700 dark:text-teal-300">
-                {t('app.slogan')}
-              </p>
-              <p className="-mt-3 text-center text-[10px] text-slate-400 dark:text-slate-500">
-                {t('app.name')} v{APP_VERSION} · {COPYRIGHT}
+                {/* Support / Donation card (absente de la version Google Play) */}
+                {donationsAllowed() && (
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-slate-800/80 dark:to-slate-800 border border-amber-200/60 dark:border-slate-700 p-4 space-y-2.5">
+                      <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                        <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <p className="text-xs font-bold">{t('settings.support.title')}</p>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                        {t('settings.support.text')}
+                      </p>
+                      {DONATION_URL ? (
+                        <a
+                          href={DONATION_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => trackEvent('settings-support-click', 'Paramètres : soutien')}
+                          className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
+                        >
+                          <Coffee className="w-4 h-4" />
+                          {t('settings.support.button')}
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
+                          {t('settings.support.missing')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <details className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                  <summary className="cursor-pointer font-semibold py-2">
+                    {language === 'fr' ? 'Crédits audio' : 'Audio credits'}
+                  </summary>
+                  <p>
+                    <a
+                      className="underline"
+                      href="https://commons.wikimedia.org/wiki/File:Calm_rain.wav"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Calm rain
+                    </a>{' '}
+                    · Zuvji
+                  </p>
+                  <p>
+                    <a
+                      className="underline"
+                      href="https://commons.wikimedia.org/wiki/File:Birdsong_morning_01.ogg"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Birdsong morning 01
+                    </a>{' '}
+                    · Matutinho
+                  </p>
+                  <p>
+                    {language === 'fr'
+                      ? 'Extraits filtrés et mis en boucle sous licence '
+                      : 'Filtered, looped excerpts licensed under '}
+                    <a
+                      className="underline"
+                      href="https://creativecommons.org/licenses/by-sa/4.0/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      CC BY-SA 4.0
+                    </a>
+                  </p>
+                  <p>
+                    {language === 'fr' ? 'Voix guidée : ' : 'Voice guide: '}
+                    <a
+                      className="underline"
+                      href="https://huggingface.co/hexgrad/Kokoro-82M"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Kokoro
+                    </a>{' '}
+                    (Apache 2.0) ·{' '}
+                    <a
+                      className="underline"
+                      href="https://datashare.ed.ac.uk/handle/10283/2353"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      SIWIS
+                    </a>{' '}
+                    (CC BY 4.0)
+                  </p>
+                </details>
+              </SettingsGroup>
+              {premiumEnabled() && (
+                <button
+                  type="button"
+                  onClick={() => openPaywall('settings')}
+                  className="w-full flex items-center gap-3 p-3.5 rounded-2xl text-left border border-amber-300/60 dark:border-amber-700/40 bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-amber-950/25 dark:to-slate-900"
+                >
+                  <div className="p-2 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shrink-0">
+                    <Crown className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">{t('premium.title')}</p>
+                    <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                      {trialDays > 0
+                        ? tn('trial.settingsLine', trialDays)
+                        : premium
+                          ? t('premium.active')
+                          : t('premium.settingsText')}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-[10px] font-bold px-2 py-1 rounded-full ${
+                      premium && trialDays === 0
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-400 text-amber-950'
+                    }`}
+                  >
+                    {trialDays > 0
+                      ? t('trial.badge')
+                      : premium
+                        ? t('premium.settingsActive')
+                        : t('premium.discover')}
+                  </span>
+                </button>
+              )}
+              <p className="py-2 text-center text-xs text-slate-500">
+                {t('app.name')} · v{APP_VERSION} · {COPYRIGHT}
               </p>
             </>
           )}
         </div>
+        {!showReschedule && (
+          <div className="shrink-0 px-4 py-3 border-t border-slate-100 dark:border-slate-800 space-y-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+            {feedback && (
+              <p role="status" className="text-center text-xs font-semibold text-teal-600 dark:text-teal-400">
+                {feedback}
+              </p>
+            )}{' '}
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold"
+            >
+              {t('settings.save')}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

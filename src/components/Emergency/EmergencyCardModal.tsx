@@ -30,6 +30,9 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
   const { language, t } = useI18n()
   // Message à montrer : modifiable en voyage sans changer la langue de l'application
   const [messageLanguage, setMessageLanguage] = useState<Language>(language)
+  // Sans profil ou avec une MICI : la carte nomme la MICI ; sinon elle reste générale
+  const ibdProfile =
+    !settings.profiles?.length || settings.profiles.some((k) => ['crohn', 'rch', 'ibd'].includes(k))
   const [view, setView] = useState<'toilet' | 'medical'>('toilet')
   const [editing, setEditing] = useState(false)
 
@@ -187,11 +190,13 @@ export function EmergencyCardModal({ settings, onClose }: EmergencyCardModalProp
                 className="p-6 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800/70 text-center space-y-3"
               >
                 <span className="inline-block px-3 py-1 rounded-full bg-rose-500 text-white text-[11px] font-extrabold uppercase tracking-wider">
-                  {t('emergency.toilet.badge', undefined, messageLanguage)}
+                  {t(ibdProfile ? 'emergency.toilet.badge' : 'emergency.toilet.badgeGeneral', undefined, messageLanguage)}
                 </span>
-                <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
-                  {t('emergency.toilet.condition', undefined, messageLanguage)}
-                </p>
+                {ibdProfile && (
+                  <p className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
+                    {t('emergency.toilet.condition', undefined, messageLanguage)}
+                  </p>
+                )}
                 <p className="text-base font-bold text-rose-700 dark:text-rose-300">
                   {t('emergency.toilet.request', undefined, messageLanguage)}
                 </p>

@@ -32,7 +32,7 @@ export const enTips: Record<keyof typeof frTips, string> = {
     'Outside of flares, avoid staying on an overly strict diet: reintroduce foods one at a time and track how you tolerate them in the Journal.',
   'tip.respiration.category': 'Stress & gut',
   'tip.respiration.text':
-    'Stress can make pain worse. 3 minutes of slow breathing (Calm button at the top) helps release tension.',
+    'Stress can make pain worse. 3 minutes of slow breathing (My space button at the top) helps release tension.',
   'tip.sommeil-regulier.category': 'Sleep',
   'tip.sommeil-regulier.text':
     'Going to bed and getting up at regular times helps you recover and limits fatigue, which is common with IBD.',
@@ -110,7 +110,7 @@ export const enTips: Record<keyof typeof frTips, string> = {
     'Your gut has been painful lately: have small meals with well-cooked foods (rice, carrots, stewed fruit) and log what you eat in the Journal.',
   'tip.p-moral.category': 'Self-care',
   'tip.p-moral.text':
-    'Having a hard day? Try 3 minutes of breathing with the Calm button. If it lasts, talking to your doctor can really help.',
+    'Having a hard day? Try 3 minutes of breathing with the My space button. If it lasts, talking to your doctor can really help.',
   'tip.p-fatigue.category': 'Fatigue',
   'tip.p-fatigue.text':
     'Feeling exhausted? Allow yourself breaks, and if it lasts, ask for iron and vitamin B12 levels at your next blood test.',

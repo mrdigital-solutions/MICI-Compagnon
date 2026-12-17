@@ -40,7 +40,7 @@ export function TreatmentSelect({
   customPlaceholder,
   required = false,
 }: TreatmentSelectProps) {
-  const { t, tn } = useI18n()
+  const { t, tn, language } = useI18n()
   const selectValue = isCustom ? CUSTOM_VALUE : value
 
   function handleSelect(val: string) {
@@ -62,10 +62,16 @@ export function TreatmentSelect({
     <>
       <select
         id={id}
+        required={required && !allowNone}
         value={selectValue}
         onChange={(e) => handleSelect(e.target.value)}
         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
       >
+        {!allowNone && !selectValue && (
+          <option value="" disabled>
+            {language === 'fr' ? 'Choisir mon traitement' : 'Select my treatment'}
+          </option>
+        )}
         {allowNone && <option value={NONE_VALUE}>{t('treatment.none')}</option>}
         {TREATMENT_PRESETS.map((p) => (
           <option key={p.name} value={p.name}>

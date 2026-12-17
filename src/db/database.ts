@@ -1,3 +1,5 @@
+import { HIGHLIGHTS_ID } from '../config/releaseHighlights'
+import {cleanDetails,cleanProfiles} from '../utils/profile'
 import Dexie, { type Table } from 'dexie'
 import {
   INJECTION_SITES,
@@ -163,6 +165,7 @@ export function getSiteLabel(site?: InjectionSite, pair = false): string {
  * Keeps past 'done' and 'shifted' records untouched.
  */
 export async function initializeInjectionSchedule(params: {
+  profiles?: AppSettings["profiles"]
   treatmentName?: string
   nextInjectionDate: string
   cycleDays: number
@@ -201,9 +204,11 @@ export async function initializeInjectionSchedule(params: {
 
     await db.injections.bulkAdd(records)
     await db.settings.update('default', {
+      ...(params.profiles ? {profiles:params.profiles}:{}),
       treatmentName: resolvedTreatment,
       cycleDays,
       lastInjectionSite: oral ? undefined : lastSite,
+      ...(!currentSettings?.onboardingCompleted ? {seenHighlights:HIGHLIGHTS_ID}:{}),
       onboardingCompleted: true,
     })
   })
@@ -688,6 +693,10 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
     }
     return {
       ...raw,
+      details: raw.details ? cleanDetails(raw.details) : undefined,
+      digestiveLogged: raw.digestiveLogged !== false,
+      // Absent des journées d'avant la 1.1.0 : elles comptent dans le score si Crohn est choisi
+      crohnLogged: typeof raw.crohnLogged === 'boolean' ? raw.crohnLogged : undefined,
       digestivePain: optionalNumber(raw.digestivePain) ?? 0,
       jointPain: optionalNumber(raw.jointPain) ?? 0,
       fatigue: optionalNumber(raw.fatigue) ?? 0,
@@ -760,6 +769,7 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
     return {
       ...DEFAULT_SETTINGS,
       ...raw,
+      profiles: cleanProfiles(raw.profiles),
       vaccinations,
       doctorQuestions,
       memoNotes,

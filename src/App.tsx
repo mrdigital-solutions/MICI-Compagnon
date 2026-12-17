@@ -1,4 +1,6 @@
-import { Moon, Settings, ShieldAlert, Sun, Wind } from 'lucide-react'
+import { WhatsNew } from './components/Wellness/WhatsNew'
+import { HIGHLIGHTS_ID } from './config/releaseHighlights'
+import { Moon, Settings, ShieldAlert, Sun, Bubbles } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react'
 import { CalendarTab } from './components/Calendar/CalendarTab'
@@ -58,11 +60,14 @@ function MainApp() {
   const [breathingOpen, setBreathingOpen] = useState(false)
   const premium = usePremium()
   const settings = useLiveQuery(() => db.settings.get('default'), [])
-  const nextPlanned = useLiveQuery(
-    () => db.injections.where('status').equals('planned').sortBy('scheduledDate').then((r) => r[0]),
+  const [closedHighlights,setClosedHighlights]=useState(false)
+  const pendingHighlights=Boolean(settings?.onboardingCompleted && settings.seenHighlights!==HIGHLIGHTS_ID && !closedHighlights)
+  const plannedResult = useLiveQuery(
+    () => db.injections.where('status').equals('planned').sortBy('scheduledDate').then((r) => r[0] ?? null),
     [],
   )
 
+  const nextPlanned=plannedResult??undefined
   useEffect(() => {
     ensureDefaultSettings().catch(() => {})
   }, [])
@@ -144,7 +149,7 @@ function MainApp() {
                 aria-label={t('header.breathing')}
                 className="p-2 rounded-xl text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
               >
-                <Wind className="w-5 h-5" />
+                <Bubbles className="w-5 h-5" />
               </button>
               <button
                 type="button"
@@ -187,7 +192,7 @@ function MainApp() {
               title={t('header.breathingTitle')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50/90 dark:bg-sky-950/40 hover:bg-sky-100 transition-colors"
             >
-              <Wind className="w-4 h-4" />
+              <Bubbles className="w-4 h-4" />
               {t('header.breathingShort')}
             </button>
             <button
@@ -265,18 +270,22 @@ function MainApp() {
       )}
 
       {breathingOpen && (
-        <BreathingModal onClose={() => setBreathingOpen(false)} />
+        <BreathingModal hidden={emergencyOpen} today={nextPlanned?.scheduledDate===todayKey} onCard={()=>setEmergencyOpen(true)} onClose={() => setBreathingOpen(false)} />
       )}
 
       <PremiumSheet />
 
       <TodayEventsBubble settings={settings} nextPlanned={nextPlanned} />
 
+      {pendingHighlights && plannedResult!==undefined && !todayEventsPending && !settingsOpen && !breathingOpen && !emergencyOpen && !selectedDayKey && (
+        <WhatsNew profiles={settings?.profiles} onClose={()=>setClosedHighlights(true)} onExplore={()=>setBreathingOpen(true)}/>
+      )}
+
       <PromoBubbles
         loaded={Boolean(settings)}
         existingUser={Boolean(settings?.onboardingCompleted)}
         ready={Boolean(settings?.onboardingCompleted)}
-        blocked={todayEventsPending}
+        blocked={todayEventsPending || pendingHighlights || breathingOpen || settingsOpen || emergencyOpen}
       />
 
       {settings && !settings.onboardingCompleted && (

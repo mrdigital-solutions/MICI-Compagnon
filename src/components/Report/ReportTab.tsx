@@ -1,3 +1,4 @@
+import type { Focus } from '../../utils/profile'
 import {
   Activity,
   AlertTriangle,
@@ -32,12 +33,8 @@ import { signalUsefulMoment } from '../../utils/bubbleSchedule'
 import { openPaywall, usePremium } from '../../utils/premium'
 import { PremiumBadge } from '../Premium/PremiumLock'
 import { formatDate, formatShortDate, toDateKey } from '../../utils/dateUtils'
-import { HBI_LEVEL_STYLES, getHbiLevel } from '../../utils/hbi'
-import {
-  buildMedicalReport,
-  exportReportToPdf,
-  formatReportAsText,
-} from '../../utils/reportGenerator'
+
+import { buildMedicalReport, exportReportToPdf, formatReportAsText } from '../../utils/reportGenerator'
 
 type PeriodPreset = 'current_month' | 'previous_month' | 'custom'
 
@@ -57,6 +54,7 @@ export function ReportTab() {
   const [copied, setCopied] = useState(false)
   const [includeQuestions, setIncludeQuestions] = useState(true)
   const [includeNotes, setIncludeNotes] = useState(false)
+  const [focus, setFocus] = useState<Focus>('all')
   const premium = usePremium()
 
   const settings = useLiveQuery(() => db.settings.get('default'), [])
@@ -93,6 +91,7 @@ export function ReportTab() {
       injections: injections ?? [],
       dailyEntries: dailyEntries ?? [],
       labResults: labResults ?? [],
+      focus,
       includeQuestions,
       includeNotes,
     })
@@ -106,6 +105,7 @@ export function ReportTab() {
     includeQuestions,
     includeNotes,
     language,
+    focus,
   ])
 
   const plainText = useMemo(() => formatReportAsText(report), [report])
@@ -126,9 +126,7 @@ export function ReportTab() {
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                {t('report.title')}
-              </h2>
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">{t('report.title')}</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t('report.period', {
                   start: formatDate(startDate, { day: 'numeric', month: 'short' }),
@@ -175,9 +173,7 @@ export function ReportTab() {
             <button
               key={p.id}
               type="button"
-              onClick={() =>
-                p.id === 'custom' && !premium ? openPaywall('history') : setPreset(p.id)
-              }
+              onClick={() => (p.id === 'custom' && !premium ? openPaywall('history') : setPreset(p.id))}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 preset === p.id
                   ? 'bg-teal-600 text-white shadow-2xs'
@@ -204,9 +200,7 @@ export function ReportTab() {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                {t('report.to')}
-              </label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">{t('report.to')}</label>
               <input
                 type="date"
                 value={customEnd}
@@ -215,6 +209,26 @@ export function ReportTab() {
               />
             </div>
           </div>
+        )}
+        {!!settings?.profiles?.length && (
+          <label className="block text-xs font-medium text-slate-700 dark:text-slate-200">
+            {language === 'fr' ? 'Signes à présenter en premier' : 'Show these signs first'}
+            <select
+              className="w-full mt-1 rounded-xl p-2 bg-slate-100 dark:bg-slate-800"
+              value={focus}
+              onChange={(e) => setFocus(e.target.value as Focus)}
+            >
+              {['all', 'digestive', 'joint', 'skin'].map((key, i) => (
+                <option value={key} key={key}>
+                  {
+                    (language === 'fr'
+                      ? ['Suivi général', 'Gastro-entérologie', 'Rhumatologie', 'Dermatologie']
+                      : ['General', 'Gastroenterology', 'Rheumatology', 'Dermatology'])[i]
+                  }
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {/* Contenu facultatif du rapport */}
         <div className="flex flex-wrap gap-2 pt-1">
@@ -242,6 +256,14 @@ export function ReportTab() {
         </div>
       </section>
 
+      {report.profileLines.length > 0 && (
+        <section className="p-4 rounded-2xl bg-teal-50 dark:bg-slate-800 text-sm space-y-1 text-slate-800 dark:text-slate-100">
+          <h3 className="font-bold">{language === 'fr' ? 'Mon suivi personnalisé' : 'My tracking'}</h3>
+          {report.profileLines.map((v) => (
+            <p key={v}>{v}</p>
+          ))}
+        </section>
+      )}
       {/* Summary Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 1. Traitement */}
@@ -310,11 +332,7 @@ export function ReportTab() {
                       ? tn('report.shiftEarlier', -inj.shiftDays)
                       : tn('report.shiftLater', inj.shiftDays ?? 0)}
                   </strong>{' '}
-                  (
-                  {inj.shiftReason
-                    ? displayShiftReason(inj.shiftReason)
-                    : t('calendar.shiftedDefault')}
-                  )
+                  ({inj.shiftReason ? displayShiftReason(inj.shiftReason) : t('calendar.shiftedDefault')})
                 </div>
               ))}
             </div>
@@ -338,15 +356,17 @@ export function ReportTab() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-            <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-              <p className="text-[11px] text-slate-500">{t('report.digestive')}</p>
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {t('report.days', { count: report.digestiveDays })}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                {t('report.avg', { value: formatNumber(report.avgDigestive) })}
-              </p>
-            </div>
+            {report.digestive && (
+              <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                <p className="text-[11px] text-slate-500">{t('report.digestive')}</p>
+                <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {t('report.days', { count: report.digestiveDays })}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  {t('report.avg', { value: formatNumber(report.avgDigestive) })}
+                </p>
+              </div>
+            )}
             <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
               <p className="text-[11px] text-slate-500">{t('report.joint')}</p>
               <p className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -391,7 +411,7 @@ export function ReportTab() {
             </div>
           )}
 
-          {report.totalLoggedDays > 0 && (
+          {report.hasTransit && (
             <div className="grid grid-cols-4 gap-2 text-center p-2.5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/50 border border-amber-100 dark:border-slate-700/60">
               <div>
                 <p className="text-[10px] text-slate-500">{t('report.stoolsPerDay')}</p>
@@ -440,10 +460,7 @@ export function ReportTab() {
                   >
                     <div>
                       <span className="font-bold">{formatShortDate(p.date)}</span>
-                      <span className="text-slate-500 dark:text-slate-400">
-                        {' '}
-                        · {p.details.join(', ')}
-                      </span>
+                      <span className="text-slate-500 dark:text-slate-400"> · {p.details.join(', ')}</span>
                     </div>
                     {p.isEndOfCycle && (
                       <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
@@ -491,83 +508,66 @@ export function ReportTab() {
 
       {/* Score de Harvey-Bradshaw & Poids */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Gauge className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {t('hbi.title')}
-              </h3>
-            </div>
-            {report.hbi && (
-              <span
-                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                  HBI_LEVEL_STYLES[getHbiLevel(report.hbi.average).level]
-                }`}
-              >
-                {getHbiLevel(report.hbi.average).label}
-              </span>
-            )}
-          </div>
-
-          {!report.hbi ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t('report.hbiEmpty')}
-            </p>
-          ) : (
-            <>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-                  <p className="text-[11px] text-slate-500">{t('report.average')}</p>
-                  <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-                    {formatNumber(report.hbi.average)}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-                  <p className="text-[11px] text-slate-500">{t('report.maximum')}</p>
-                  <p className="text-lg font-extrabold text-slate-900 dark:text-white">{report.hbi.max}</p>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-                  <p className="text-[11px] text-slate-500">{t('hbi.remission')}</p>
-                  <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
-                    {t('report.days', { count: report.hbi.remissionDays })}
-                  </p>
-                </div>
+        {report.hbi && (
+          <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('hbi.title')}</h3>
               </div>
-              {report.hbi.points.length >= 2 && (
-                <div className="h-40 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={report.hbi.points.map((p) => ({ ...p, label: formatShortDate(p.date) }))}
-                      margin={{ top: 8, right: 12, left: -20, bottom: 0 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.6} />
-                      <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} minTickGap={16} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                      <ReferenceLine y={5} stroke="#f59e0b" strokeDasharray="4 4" />
-                      <Tooltip
-                        contentStyle={{ borderRadius: '14px', border: '1px solid #e2e8f0', fontSize: '12px' }}
-                        formatter={(value) => [String(value), t('report.score')]}
-                      />
-                      <Line type="monotone" dataKey="score" stroke="#0d9488" strokeWidth={2} dot={{ r: 2.5 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-              <p className="text-[10px] leading-relaxed text-slate-400">
-                {t('report.hbiHelp')}
-              </p>
-            </>
-          )}
-        </section>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                <p className="text-[11px] text-slate-500">{t('report.average')}</p>
+                <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {formatNumber(report.hbi.average)}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                <p className="text-[11px] text-slate-500">{t('report.maximum')}</p>
+                <p className="text-lg font-extrabold text-slate-900 dark:text-white">{report.hbi.max}</p>
+              </div>
+            </div>
+            {report.hbi.points.length >= 2 && (
+              <div className="h-40 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={report.hbi.points.map((p) => ({ ...p, label: formatShortDate(p.date) }))}
+                    margin={{ top: 8, right: 12, left: -20, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.6} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 10, fill: '#64748b' }}
+                      axisLine={false}
+                      tickLine={false}
+                      minTickGap={16}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <ReferenceLine y={5} stroke="#f59e0b" strokeDasharray="4 4" />
+                    <Tooltip
+                      contentStyle={{ borderRadius: '14px', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                      formatter={(value) => [String(value), t('report.score')]}
+                    />
+                    <Line type="monotone" dataKey="score" stroke="#0d9488" strokeWidth={2} dot={{ r: 2.5 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <p className="text-[10px] leading-relaxed text-slate-400">{t('journal.hbiHelp')}</p>
+          </section>
+        )}
 
         <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Scale className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {t('report.weight')}
-              </h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('report.weight')}</h3>
             </div>
             {report.weight?.significantLoss && (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
@@ -578,9 +578,7 @@ export function ReportTab() {
           </div>
 
           {!report.weight ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t('report.weightEmpty')}
-            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('report.weightEmpty')}</p>
           ) : (
             <>
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -625,7 +623,13 @@ export function ReportTab() {
                       margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.6} />
-                      <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} minTickGap={16} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 10, fill: '#64748b' }}
+                        axisLine={false}
+                        tickLine={false}
+                        minTickGap={16}
+                      />
                       <YAxis
                         domain={['dataMin - 2', 'dataMax + 2']}
                         allowDecimals={false}
@@ -637,21 +641,35 @@ export function ReportTab() {
                         contentStyle={{ borderRadius: '14px', border: '1px solid #e2e8f0', fontSize: '12px' }}
                         formatter={(value) => [`${formatNumber(Number(value))} kg`, t('report.weight')]}
                       />
-                      <Line type="monotone" dataKey="weightKg" stroke="#0d9488" strokeWidth={2} dot={{ r: 3 }} />
+                      <Line
+                        type="monotone"
+                        dataKey="weightKg"
+                        stroke="#0d9488"
+                        strokeWidth={2}
+                        dot={{ r: 3 }}
+                      />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               )}
               {report.weight.significantLoss && (
-                <p className="text-[11px] text-rose-700 dark:text-rose-300">
-                  {t('report.weightWarning')}
-                </p>
+                <p className="text-[11px] text-rose-700 dark:text-rose-300">{t('report.weightWarning')}</p>
               )}
             </>
           )}
         </section>
       </div>
 
+      {report.cycleLines.length > 0 && (
+        <section className="p-4 rounded-2xl bg-teal-50 dark:bg-slate-800 text-sm space-y-2 text-slate-800 dark:text-slate-100">
+          <h3 className="font-bold">
+            {language === 'fr' ? 'Entre deux prises · moyennes' : 'Between doses · averages'}
+          </h3>
+          {report.cycleLines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </section>
+      )}
       {/* Effet fin de dose chart */}
       <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -673,14 +691,21 @@ export function ReportTab() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={report.endOfDoseCurve} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.6} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[0, 5]}
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <Tooltip
                   contentStyle={{ borderRadius: '14px', border: '1px solid #e2e8f0', fontSize: '12px' }}
-                  formatter={(value) => [
-                    `${formatNumber(Number(value))} / 5`,
-                    t('report.meanSymptoms'),
-                  ]}
+                  formatter={(value) => [`${formatNumber(Number(value))} / 5`, t('report.meanSymptoms')]}
                 />
                 <Bar dataKey="avgScore" fill="#0d9488" radius={[8, 8, 0, 0]} />
               </BarChart>
@@ -688,9 +713,7 @@ export function ReportTab() {
           </div>
         ) : (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {report.isOral
-              ? t('report.endOfDoseEmpty.oral')
-              : t('report.endOfDoseEmpty.injection')}
+            {report.isOral ? t('report.endOfDoseEmpty.oral') : t('report.endOfDoseEmpty.injection')}
           </p>
         )}
       </section>
@@ -699,15 +722,11 @@ export function ReportTab() {
       <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
         <div className="flex items-center gap-2">
           <FlaskConical className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            {t('report.latestLabs')}
-          </h3>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('report.latestLabs')}</h3>
         </div>
 
         {report.labComparisons.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {t('report.noLabs')}
-          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('report.noLabs')}</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {report.labComparisons.map((item) => (
@@ -720,24 +739,17 @@ export function ReportTab() {
                 </p>
                 <p
                   className={`text-lg font-extrabold mt-0.5 ${
-                    item.outOfRange
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-900 dark:text-white'
+                    item.outOfRange ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
                   }`}
                 >
                   {formatNumber(item.latestValue)}{' '}
-                  <span className="text-[11px] font-normal text-slate-500">
-                    {item.meta.unit}
-                  </span>
+                  <span className="text-[11px] font-normal text-slate-500">{item.meta.unit}</span>
                 </p>
                 <p className="text-[10px] text-slate-400 mt-0.5">
                   {formatShortDate(item.latestDate)}
-                  {item.previousValue !== undefined && 
-                    ` (vs ${formatNumber(item.previousValue)})`}
+                  {item.previousValue !== undefined && ` (vs ${formatNumber(item.previousValue)})`}
                 </p>
-                <p className="text-[10px] text-slate-400">
-                  {t('report.ref', { range: item.refText })}
-                </p>
+                <p className="text-[10px] text-slate-400">{t('report.ref', { range: item.refText })}</p>
               </div>
             ))}
           </div>

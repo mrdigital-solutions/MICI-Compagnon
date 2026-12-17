@@ -10,6 +10,17 @@ export interface Release {
 export const CHANGELOG: Record<Language, Release[]> = {
   fr: [
     {
+      version: '1.1.0 — déc. 2026',
+      items: [
+        'Nouveau : « Mon profil santé ». Choisissez une ou plusieurs maladies (Crohn, RCH, spondyloarthrite, psoriasis…) et le journal s’adapte.',
+        'Nouveau : carte des douleurs dans le journal. Touchez une zone du corps et notez la douleur.',
+        'Nouveau : « Ma bulle » remplace « Calme », avec 12 exercices, des sons de nature et une voix guidée au choix.',
+        'Rapport : comparaison entre deux prises, et signes à présenter en premier selon le spécialiste.',
+        'Score de Harvey-Bradshaw : choisissez « Maladie de Crohn » dans « Mon profil santé » pour l’afficher, vos anciennes journées sont reprises.',
+        'Paramètres et première ouverture plus simples.',
+      ],
+    },
+    {
       version: '1.0.1 — déc. 2026',
       items: [
         { playOnly: 'Essai gratuit de 10 jours : à la première ouverture, tout est accessible sans rien payer. Ensuite, seules les fonctions Premium sont floutées ; vos données restent visibles.' },
@@ -33,6 +44,17 @@ export const CHANGELOG: Record<Language, Release[]> = {
     },
   ],
   en: [
+    {
+      version: '1.1.0 — Dec 2026',
+      items: [
+        'New: "Health profile". Choose one or more conditions (Crohn’s, UC, spondyloarthritis, psoriasis…) and your journal adapts.',
+        'New: pain map in the journal. Tap a body area and rate your pain.',
+        'New: "My space" replaces "Calm", with 12 exercises, nature sounds and an optional voice guide.',
+        'Report: comparison between doses, and the signs to show first depending on the specialist.',
+        'Harvey-Bradshaw score: choose "Crohn’s disease" in "Health profile" to show it, your earlier days are included.',
+        'Simpler settings and first launch.',
+      ],
+    },
     {
       version: '1.0.1 — Dec 2026',
       items: [

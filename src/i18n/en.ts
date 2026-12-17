@@ -36,9 +36,9 @@ export const en: Dictionary = {
   'nav.journal': 'Journal',
   'nav.labs': 'Labs',
   'nav.report': 'Report',
-  'header.breathing': 'Calm breathing break',
-  'header.breathingTitle': 'Soothing breathing break',
-  'header.breathingShort': 'Calm',
+  'header.breathing': 'My space',
+  'header.breathingTitle': 'My space',
+  'header.breathingShort': 'My space',
   'header.emergency': 'Emergency card',
   'header.emergencyTitle': 'Emergency card & medical info',
   'header.emergencyShort': 'Emergency',
@@ -204,6 +204,7 @@ export const en: Dictionary = {
   'emergency.tab.medical': 'Medical ID',
   'emergency.messageLanguage': 'Language of the message to show',
   'emergency.toilet.badge': 'Urgent medical need · IBD',
+  'emergency.toilet.badgeGeneral': 'Urgent medical need',
   'emergency.toilet.condition':
     "I have a chronic bowel disease: Crohn's disease or UC (ulcerative colitis).",
   'emergency.toilet.request':

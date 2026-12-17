@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => ({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,svg,png,jpg,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,ico,woff2,mp3}'],
         // Visuels réseaux sociaux : inutiles dans l'app. Images des conseils : mises en
         // cache à la première consultation plutôt que téléchargées à l'installation.
         globIgnores: ['**/fb-*.png', '**/tips/**'],

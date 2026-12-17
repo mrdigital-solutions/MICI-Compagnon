@@ -1,3 +1,4 @@
+import type {Profile,Details} from '../utils/profile'
 import type { TranslationKey } from '../i18n'
 
 export type InjectionSite =
@@ -44,6 +45,10 @@ export type MoodLevel = 'serein' | 'moyen' | 'anxieux' | 'difficile'
 export type SleepQuality = 'bon' | 'moyen' | 'mauvais'
 
 export interface DailyEntry {
+  details?: Details
+  digestiveLogged?: boolean
+  /** Absent : journée d'avant la 1.1.0 ou saisie sans profil, comptée si Crohn est choisi */
+  crohnLogged?: boolean
   date: string // YYYY-MM-DD (primary key)
   digestivePain: number // 0 to 5
   jointPain: number // 0 to 5
@@ -215,6 +220,8 @@ export interface LabResult {
 }
 
 export interface AppSettings {
+  seenHighlights?: string
+  profiles?: Profile[]
   id: string // 'default'
   treatmentName: string
   cycleDays: number

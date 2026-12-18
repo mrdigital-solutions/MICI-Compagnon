@@ -1,4 +1,4 @@
-import { CalendarCheck, FlaskConical, Stethoscope, Syringe, X } from 'lucide-react'
+import { CalendarCheck, FlaskConical, Stethoscope, Syringe, Droplet, Pill, X } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { getSiteLabel } from '../../db/database'
@@ -7,7 +7,7 @@ import { displayTreatment } from '../../i18n/dataLabels'
 import type { AppSettings, InjectionRecord } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
 import { markSeenToday, wasSeenToday } from '../../utils/todayEventsSeen'
-import { isOralTreatment } from '../../utils/treatment'
+import { routeOf, infusionInfo } from '../../utils/care'
 
 interface TodayEvent {
   id: string
@@ -29,18 +29,26 @@ export function buildTodayEvents(
   const events: TodayEvent[] = []
 
   if (nextPlanned && nextPlanned.scheduledDate === today) {
-    const oral = isOralTreatment(settings.treatmentName)
+    const route = routeOf(settings),
+      oral = route !== 'injection'
+    const RouteIcon = route === 'infusion' ? Droplet : route === 'oral' ? Pill : Syringe
     events.push({
       id: 'injection',
-      icon: <Syringe className="w-5 h-5" />,
-      title: t(oral ? 'todayEvents.oral' : 'todayEvents.injection', {
-        treatment: displayTreatment(settings.treatmentName),
-      }),
-      detail: oral
-        ? undefined
-        : t('todayEvents.site', {
-            site: getSiteLabel(nextPlanned.site, settings.pensPerDose === 2),
-          }),
+      icon: <RouteIcon className="w-5 h-5" />,
+      title: t(
+        route === 'infusion' ? 'todayEvents.infusion' : oral ? 'todayEvents.oral' : 'todayEvents.injection',
+        {
+          treatment: displayTreatment(settings.treatmentName),
+        },
+      ),
+      detail:
+        route === 'infusion'
+          ? infusionInfo(settings.care)
+          : oral
+            ? undefined
+            : t('todayEvents.site', {
+                site: getSiteLabel(nextPlanned.site, settings.pensPerDose === 2),
+              }),
     })
   }
 
@@ -101,9 +109,7 @@ export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubblePr
             <div className="p-2 rounded-2xl bg-teal-500/15 text-teal-600 dark:text-teal-400 shrink-0">
               <CalendarCheck className="w-5 h-5" />
             </div>
-            <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {t('todayEvents.title')}
-            </p>
+            <p className="text-sm font-extrabold text-slate-900 dark:text-white">{t('todayEvents.title')}</p>
           </div>
           <button
             type="button"
@@ -123,12 +129,8 @@ export function TodayEventsBubble({ settings, nextPlanned }: TodayEventsBubblePr
             >
               <span className="text-teal-600 dark:text-teal-400 mt-0.5">{event.icon}</span>
               <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {event.title}
-                </p>
-                {event.detail && (
-                  <p className="text-xs text-slate-600 dark:text-slate-400">{event.detail}</p>
-                )}
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{event.title}</p>
+                {event.detail && <p className="text-xs text-slate-600 dark:text-slate-400">{event.detail}</p>}
               </div>
             </li>
           ))}

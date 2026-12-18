@@ -1,11 +1,6 @@
-import { Syringe, X } from 'lucide-react'
+import { Syringe, Droplet, Pill, X } from 'lucide-react'
 import { useState } from 'react'
-import {
-  getAllowedSites,
-  getNextRecommendedSite,
-  getPairedSite,
-  markInjectionDone,
-} from '../../db/database'
+import { getAllowedSites, getNextRecommendedSite, getPairedSite, markInjectionDone } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
 import { useI18n } from '../../i18n'
 import { displayTreatment } from '../../i18n/dataLabels'
@@ -23,6 +18,7 @@ import { InjectionSiteSelector } from './InjectionSiteSelector'
 
 interface ConfirmInjectionModalProps {
   injection: InjectionRecord
+  route?: import('../../utils/care').Route
   treatmentName: string
   lastSite?: InjectionSite
   zonePreference?: InjectionZonePreference
@@ -33,6 +29,7 @@ interface ConfirmInjectionModalProps {
 
 export function ConfirmInjectionModal({
   injection,
+  route,
   treatmentName,
   lastSite,
   zonePreference,
@@ -40,12 +37,12 @@ export function ConfirmInjectionModal({
   onClose,
 }: ConfirmInjectionModalProps) {
   const { t } = useI18n()
-  const oral = isOralTreatment(treatmentName)
+  const oral = route ? route !== 'injection' : isOralTreatment(treatmentName)
+  const RouteIcon = route === 'infusion' ? Droplet : route === 'oral' ? Pill : Syringe
   const pair = !oral && pensPerDose === 2
   // Le site prévu est gardé seulement s'il fait partie des zones choisies
   const plannedSiteAllowed =
-    injection.site !== undefined &&
-    getAllowedSites(zonePreference).some((s) => s.id === injection.site)
+    injection.site !== undefined && getAllowedSites(zonePreference).some((s) => s.id === injection.site)
   const recommendedSite =
     plannedSiteAllowed && injection.site
       ? injection.site
@@ -90,15 +87,17 @@ export function ConfirmInjectionModal({
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
-              <Syringe className="w-5 h-5" />
+              <RouteIcon className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {oral ? t('confirm.title.oral') : t('confirm.title.injection')}
+                {route === 'infusion'
+                  ? t('confirm.title.infusion')
+                  : oral
+                    ? t('confirm.title.oral')
+                    : t('confirm.title.injection')}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {displayTreatment(treatmentName)}
-              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{displayTreatment(treatmentName)}</p>
             </div>
           </div>
           <button
@@ -114,7 +113,11 @@ export function ConfirmInjectionModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              {oral ? t('confirm.date.oral') : t('confirm.date.injection')}
+              {route === 'infusion'
+                ? t('confirm.date.infusion')
+                : oral
+                  ? t('confirm.date.oral')
+                  : t('confirm.date.injection')}
             </label>
             <input
               type="date"
@@ -165,11 +168,7 @@ export function ConfirmInjectionModal({
                   </p>
                 </>
               ) : (
-                <InjectionSiteSelector
-                  value={site}
-                  recommendedSite={recommendedSite}
-                  onChange={setSite}
-                />
+                <InjectionSiteSelector value={site} recommendedSite={recommendedSite} onChange={setSite} />
               )}
             </div>
           )}
@@ -182,7 +181,7 @@ export function ConfirmInjectionModal({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={t('confirm.notePlaceholder')}
+              placeholder={oral ? 'Notes' : t('confirm.notePlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
             />
           </div>

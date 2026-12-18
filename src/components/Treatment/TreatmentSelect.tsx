@@ -15,6 +15,7 @@ export interface TreatmentSelection {
 }
 
 interface TreatmentSelectProps {
+  route?: import('../../utils/care').Route
   id?: string
   value: string
   isCustom: boolean
@@ -32,6 +33,7 @@ interface TreatmentSelectProps {
  * Partagé entre la première ouverture et les Paramètres pour rester identique.
  */
 export function TreatmentSelect({
+  route,
   id,
   value,
   isCustom,
@@ -73,9 +75,20 @@ export function TreatmentSelect({
           </option>
         )}
         {allowNone && <option value={NONE_VALUE}>{t('treatment.none')}</option>}
-        {TREATMENT_PRESETS.map((p) => (
+        {TREATMENT_PRESETS.filter(
+          (p) =>
+            !route ||
+            p.name === value ||
+            (route === 'infusion'
+              ? p.isInfusion
+              : route === 'oral'
+                ? p.isOral
+                : !p.isOral && !p.isInfusion),
+        ).map((p) => (
           <option key={p.name} value={p.name}>
-            {tn('treatment.optionWithCycle', p.cycleDays, { name: displayTreatment(p.name) })}
+            {route === 'infusion'
+              ? displayTreatment(p.name)
+              : tn('treatment.optionWithCycle', p.cycleDays, { name: displayTreatment(p.name) })}
           </option>
         ))}
         <option value={CUSTOM_VALUE}>{t('treatment.other')}</option>

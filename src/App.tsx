@@ -1,3 +1,4 @@
+import {demoAppointments} from './db/database'
 import { WhatsNew } from './components/Wellness/WhatsNew'
 import { HIGHLIGHTS_ID } from './config/releaseHighlights'
 import { Moon, Settings, ShieldAlert, Sun, Bubbles } from 'lucide-react'
@@ -106,11 +107,11 @@ function MainApp() {
   useEffect(() => {
     if (!settings) return
     // Rappels des examens et rendez-vous : fonction Premium
-    void triggerLocalReminderIfNeeded(nextPlanned, settings, new Date(), premium)
+    if(!demoAppointments) void triggerLocalReminderIfNeeded(nextPlanned, settings, new Date(), premium)
     if (!nextPlanned) return
     // Re-vérifie chaque minute pour déclencher le rappel à l'heure choisie si l'app reste ouverte
     const timer = window.setInterval(() => {
-      void triggerLocalReminderIfNeeded(nextPlanned, settings, new Date(), premium)
+      if(!demoAppointments) void triggerLocalReminderIfNeeded(nextPlanned, settings, new Date(), premium)
     }, 60_000)
     return () => window.clearInterval(timer)
   }, [settings, nextPlanned, premium])
@@ -231,6 +232,7 @@ function MainApp() {
 
       <main className="mx-auto max-w-5xl px-4 pt-5">
         <InstallBanner />
+        {demoAppointments&&<div className="p-3 text-center bg-amber-100 rounded-xl text-sm text-amber-900">Démo · Données fictives · <a className="underline" href="./">Quitter la démo</a></div>}
         {activeTab === 'calendar' && (
           <CalendarTab
             settings={currentSettings}
@@ -258,6 +260,7 @@ function MainApp() {
       {settingsOpen && (
         <SettingsModal
           settings={currentSettings}
+          onAppointments={()=>{setSettingsOpen(false);setActiveTab('calendar');requestAnimationFrame(()=>document.getElementById('appointments')?.scrollIntoView({block:'start'}))}}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -270,7 +273,7 @@ function MainApp() {
       )}
 
       {breathingOpen && (
-        <BreathingModal hidden={emergencyOpen} today={nextPlanned?.scheduledDate===todayKey} onCard={()=>setEmergencyOpen(true)} onClose={() => setBreathingOpen(false)} />
+        <BreathingModal hidden={emergencyOpen} today={settings?.care?.route!=='infusion'&&settings?.care?.route!=='oral'&&nextPlanned?.scheduledDate===todayKey} onCard={()=>setEmergencyOpen(true)} onClose={() => setBreathingOpen(false)} />
       )}
 
       <PremiumSheet />

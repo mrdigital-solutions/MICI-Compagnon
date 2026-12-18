@@ -56,27 +56,63 @@ function sortKey(a: Appointment): string {
  * Examens et rendez-vous (Premium) : coloscopie, IRM, prise de sang, consultations…
  * Sans Premium, les rendez-vous déjà saisis restent visibles (jamais de données enfermées).
  */
-export function AppointmentsSection({ compact = false }: { compact?: boolean }) {
-  const { t, tn } = useI18n();
+export function AppointmentsSection() {
+  const { t, tn, language } = useI18n();
+  const fr = language === "fr";
+  const [more, setMore] = useState(false);
+  const [menu, toggle] = useState(false);
+  const [quick, setQuick] = useState<{
+    gastro: string;
+    lab: string;
+    remind: boolean;
+  } | null>(null);
+  const openQuick = () => {
+    setDraft(null);
+    toggle(false);
+    setQuick({
+      remind: settings?.quickReminders === true,
+      gastro: settings?.nextDoctorAppointment ?? "",
+      lab: settings?.nextLabDate ?? "",
+    });
+  };
   const premium = usePremium();
   const settings = useLiveQuery(() => db.settings.get("default"), []);
   const records = useMemo(() => settings?.appointments ?? [], [settings]);
   const today = getTodayKey();
   const [draft, setDraft] = useState<Draft | null>(null);
 
+  const simple = useMemo(() => {
+    const items: Appointment[] = [];
+    if (settings?.nextDoctorAppointment)
+      items.push({
+        id: "quick-gastro",
+        kind: "gastro",
+        date: settings.nextDoctorAppointment,
+        reminder: settings.quickReminders === true,
+      });
+    if (settings?.nextLabDate)
+      items.push({
+        id: "quick-lab",
+        kind: "prise_de_sang",
+        date: settings.nextLabDate,
+        reminder: settings.quickReminders === true,
+      });
+    return items;
+  }, [settings]);
+  const all = useMemo(() => [...simple, ...records], [simple, records]);
   const upcoming = useMemo(
     () =>
-      records
+      all
         .filter((a) => a.date >= today)
         .sort((a, b) => sortKey(a).localeCompare(sortKey(b))),
-    [records, today],
+    [all, today],
   );
   const past = useMemo(
     () =>
-      records
+      all
         .filter((a) => a.date < today)
         .sort((a, b) => sortKey(b).localeCompare(sortKey(a))),
-    [records, today],
+    [all, today],
   );
 
   async function save(next: Appointment[]) {
@@ -122,32 +158,37 @@ export function AppointmentsSection({ compact = false }: { compact?: boolean }) 
     return (
       <li
         key={a.id}
-        className={`p-3 rounded-2xl border ${
-          isPast
-            ? "bg-slate-50/60 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800 opacity-75"
-            : "bg-teal-50/50 dark:bg-teal-950/20 border-teal-200/60 dark:border-teal-900/50"
-        }`}
+        className="border-t border-slate-100 dark:border-slate-700"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">
-              {t(`appt.kind.${a.kind}`)}
-              {a.label && (
-                <span className="font-semibold text-slate-500 dark:text-slate-400">
-                  {" "}
-                  · {a.label}
+        <details>
+          <summary className="cursor-pointer py-2 flex items-center justify-between gap-2">
+            <span className="min-w-0">
+              <strong className="block text-sm truncate">
+                {t(`appt.kind.${a.kind}`)}
+                {a.label && " · " + a.label}
+              </strong>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                {formatDate(a.date, {
+                  day: "numeric",
+                  month: "short",
+                  year:
+                    isPast || today.slice(0, 4) !== a.date.slice(0, 4)
+                      ? "numeric"
+                      : undefined,
+                })}
+                {a.time && " · " + a.time}
+              </span>
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              {!isPast && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-600 text-white">
+                  {days === 0 ? t("common.today") : tn("common.inDays", days)}
                 </span>
               )}
-            </p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 first-letter:uppercase">
-              {formatDate(a.date, {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-              {a.time && ` ${t("appt.at", { time: a.time })}`}
-            </p>
+              ⌄
+            </span>
+          </summary>
+          <div className="pb-2">
             {a.place && (
               <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
                 <MapPin className="w-3 h-3 shrink-0" />
@@ -159,24 +200,26 @@ export function AppointmentsSection({ compact = false }: { compact?: boolean }) 
                 {a.notes}
               </p>
             )}
-          </div>
-          <div className="flex flex-col items-end gap-1 shrink-0">
             {!isPast && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-600 text-white">
-                {days === 0 ? t("common.today") : tn("common.inDays", days)}
-              </span>
+              <p className="text-xs">
+                {a.reminder && (simple.includes(a) || premium)
+                  ? t("appt.reminder")
+                  : fr
+                    ? "Rappels désactivés"
+                    : "Reminders off"}
+              </p>
             )}
             <div className="flex items-center gap-0.5">
-              {!isPast && a.reminder && premium && (
+              {!isPast && a.reminder && (premium || simple.includes(a)) && (
                 <Bell
                   className="w-3.5 h-3.5 mx-1 text-teal-600 dark:text-teal-400"
                   aria-label={t("appt.reminder")}
                 />
               )}
-              {premium && (
+              {(premium || simple.includes(a)) && (
                 <button
                   type="button"
-                  onClick={() => edit(a)}
+                  onClick={() => (simple.includes(a) ? openQuick() : edit(a))}
                   aria-label={t("appt.edit")}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40"
                 >
@@ -185,7 +228,30 @@ export function AppointmentsSection({ compact = false }: { compact?: boolean }) 
               )}
               <button
                 type="button"
-                onClick={() => void save(records.filter((r) => r.id !== a.id))}
+                onClick={() => {
+                  if (
+                    !confirm(
+                      fr
+                        ? "Supprimer ce rendez-vous ?"
+                        : "Delete this appointment?",
+                    )
+                  )
+                    return;
+                  if (simple.includes(a)) {
+                    setQuick(null);
+                    void quickWrite(() =>
+                      db.settings.update(
+                        "default",
+                        a.kind === "gastro"
+                          ? { nextDoctorAppointment: undefined }
+                          : { nextLabDate: undefined },
+                      ),
+                    );
+                  } else {
+                    if (draft?.id === a.id) setDraft(null);
+                    void save(records.filter((r) => r.id !== a.id));
+                  }
+                }}
                 aria-label={t("appt.delete")}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
               >
@@ -193,13 +259,17 @@ export function AppointmentsSection({ compact = false }: { compact?: boolean }) 
               </button>
             </div>
           </div>
-        </div>
+        </details>
       </li>
     );
   }
 
   return (
-    <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-4">
+    <section
+      id="appointments"
+      style={{ scrollMarginTop: 200 }}
+      className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-2"
+    >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
@@ -209,26 +279,99 @@ export function AppointmentsSection({ compact = false }: { compact?: boolean }) 
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               {t("appt.title")}
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {t("appt.subtitle")}
-            </p>
           </div>
         </div>
         <button
           type="button"
-          onClick={() =>
-            premium
-              ? setDraft((d) => (d ? null : emptyDraft(today)))
-              : openPaywall("appointments")
-          }
+          aria-expanded={menu || !!draft || !!quick}
+          aria-label={t("appt.add")}
+          onClick={() => {
+            if (draft || quick) {
+              setDraft(null);
+              setQuick(null);
+              toggle(false);
+            } else toggle(!menu);
+          }}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shrink-0"
         >
           <Plus className="w-4 h-4" />
-          {t("appt.add")}
-          {!premium && <PremiumBadge />}
         </button>
       </div>
-
+      {menu && (
+        <div className="space-y-2 rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
+          <button
+            type="button"
+            className="w-full text-left text-xs font-bold text-teal-700 dark:text-teal-300"
+            aria-expanded={!!quick}
+            onClick={() => (quick ? setQuick(null) : openQuick())}
+          >
+            {fr
+              ? "Dates rapides · Gastro et prise de sang"
+              : "GI visit and blood test"}{" "}
+            {quick ? "−" : "+"}
+          </button>
+          <button
+            className="flex items-center gap-2 text-xs font-bold py-2"
+            onClick={() => {
+              toggle(false);
+              if (premium) setDraft(emptyDraft(today));
+              else openPaywall("appointments");
+            }}
+          >
+            {fr ? "Rendez-vous détaillé ou examen" : "Detailed visit or test"}
+            {!premium && <PremiumBadge />}
+          </button>
+        </div>
+      )}
+      {quick && (
+        <form
+          className="space-y-2 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (
+              await quickWrite(() =>
+                db.settings.update("default", {
+                  nextDoctorAppointment: quick.gastro || undefined,
+                  quickReminders: quick.remind,
+                  nextLabDate: quick.lab || undefined,
+                }),
+              )
+            )
+              setQuick(null);
+          }}
+        >
+          {(["gastro", "lab"] as const).map((k) => (
+            <label key={k} className="block text-xs font-semibold">
+              {k === "gastro"
+                ? t("settings.nextGastro")
+                : t("settings.nextBloodTest")}
+              <input
+                type="date"
+                className="mt-1 block w-full min-w-0 p-2 rounded-lg bg-white dark:bg-slate-900"
+                value={quick[k]}
+                onChange={(e) => setQuick({ ...quick, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={quick.remind}
+              onChange={(e) => setQuick({ ...quick, remind: e.target.checked })}
+            />
+            {fr
+              ? "Rappels Android pour les deux dates, la veille et le jour J"
+              : "Android reminders for both dates, day before and same day"}{" "}
+            ({settings?.reminderHour || "09:00"})
+          </label>
+          <button
+            type="submit"
+            className="p-2 rounded-xl bg-teal-700 text-sm text-white"
+          >
+            {fr ? "Enregistrer les dates" : "Save dates"}
+          </button>
+        </form>
+      )}
       {draft && premium && (
         <form
           onSubmit={handleSubmit}
@@ -325,36 +468,55 @@ export function AppointmentsSection({ compact = false }: { compact?: boolean }) 
         </form>
       )}
 
-      {records.length === 0 || (compact && upcoming.length === 0) ? (
+      {all.length === 0 ? (
         premium ? (
           <p className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
             {t("appt.empty")}
           </p>
         ) : (
-          <PremiumLock feature="appointments" compact preview={<AppointmentsPreview />} />
+          <PremiumLock
+            feature="appointments"
+            compact
+            preview={<AppointmentsPreview />}
+          />
         )
       ) : (
         <div className="space-y-3">
           {upcoming.length > 0 && (
             <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
-                {t("appt.upcoming")}
-              </p>
-              <ul className="space-y-2">
-                {upcoming.map((a) => renderItem(a, false))}
+              <ul className="space-y-0">
+                {upcoming
+                  .slice(0, more ? undefined : 2)
+                  .map((a) => renderItem(a, false))}
               </ul>
             </div>
           )}
-          {/* Sur le Calendrier (compact) : seulement les prochains ; l'historique est dans Bilans */}
-          {!compact && past.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {t("appt.past")}
-              </p>
-              <ul className="space-y-2">
-                {past.slice(0, 10).map((a) => renderItem(a, true))}
+          {upcoming.length > 2 && (
+            <button
+              type="button"
+              className="w-full text-sm font-bold text-teal-700 dark:text-teal-300 py-2"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+            >
+              {more
+                ? fr
+                  ? "Réduire"
+                  : "Show less"
+                : (fr ? "Voir tous les rendez-vous" : "All appointments") +
+                  " (" +
+                  upcoming.length +
+                  ")"}
+            </button>
+          )}
+          {past.length > 0 && (
+            <details>
+              <summary className="text-sm cursor-pointer font-semibold">
+                {t("appt.past")} ({past.length})
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {past.map((a) => renderItem(a, true))}
               </ul>
-            </div>
+            </details>
           )}
         </div>
       )}

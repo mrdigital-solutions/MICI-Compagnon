@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import type { AppSettings, InjectionRecord } from '../types'
-import { buildNativeReminders } from './notifications'
+import { buildNativeReminders, buildAppointmentReminders } from './notifications'
 
 const injection: InjectionRecord = {
   scheduledDate: '2026-12-10',
@@ -34,4 +34,20 @@ describe('buildNativeReminders (alarmes Android)', () => {
     expect(buildNativeReminders(injection, { ...settings, reminderSameDay: false }, now)).toEqual([])
     expect(buildNativeReminders(undefined, settings, now)).toEqual([])
   })
+})
+
+it('programme les deux rappels des dates rapides uniquement sur demande, sans doublon', () => {
+  const now = new Date(2026, 11, 1).getTime()
+  const opts = { ...settings, nextLabDate: '2026-12-10', nextDoctorAppointment: '2026-12-14' }
+  expect(buildAppointmentReminders([], opts, now)).toHaveLength(0)
+  const list = buildAppointmentReminders([], { ...opts, quickReminders: true }, now)
+  expect(list.map((r) => new Date(r.at).getDate())).toEqual([9, 10, 13, 14])
+  expect(list.every((r) => new Date(r.at).getHours() === 8 && new Date(r.at).getMinutes() === 30)).toBe(true)
+  expect(
+    buildAppointmentReminders(
+      [{ id: 'lab', kind: 'prise_de_sang', date: opts.nextLabDate, reminder: true, time: '08:00' }],
+      { ...opts, quickReminders: true },
+      now,
+    ),
+  ).toHaveLength(4)
 })

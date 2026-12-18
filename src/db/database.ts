@@ -1,3 +1,5 @@
+import {cleanMeasures} from "../utils/observations"
+import {readCare,routeOf,type Care} from '../utils/care'
 import { HIGHLIGHTS_ID } from '../config/releaseHighlights'
 import {cleanDetails,cleanProfiles} from '../utils/profile'
 import Dexie, { type Table } from 'dexie'
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   onboardingCompleted: false,
 }
 
+export const demoAppointments = import.meta.env.DEV && typeof window!=='undefined' && new URLSearchParams(location.search).get('demo')==='rdv'
 class CrohnDatabase extends Dexie {
   injections!: Table<InjectionRecord, number>
   dailyEntries!: Table<DailyEntry, string>
@@ -38,7 +41,7 @@ class CrohnDatabase extends Dexie {
   settings!: Table<AppSettings, string>
 
   constructor() {
-    super('crohn_suivi_db')
+    super(demoAppointments?'mici_demo_rdv_v2':'crohn_suivi_db')
     this.version(1).stores({
       injections: '++id, scheduledDate, actualDate, status',
       dailyEntries: 'date, feverOrInfection',
@@ -67,6 +70,17 @@ class CrohnDatabase extends Dexie {
 }
 
 export const db = new CrohnDatabase()
+if(demoAppointments) db.on('populate',tx=>{
+  const today=getTodayKey()
+  const appointments:Appointment[]=[
+    {id:'demo1',kind:'prise_de_sang',date:addDays(today,3),time:'08:15',place:'Laboratoire du Parc',reminder:false},
+    {id:'demo2',kind:'gastro',date:addDays(today,5),time:'14:30',place:'Centre médical · Bâtiment A',reminder:false},
+    {id:'demo3',kind:'irm',date:addDays(today,9),time:'10:00',place:'Imagerie · Accueil B',reminder:false},
+    {id:'demo4',kind:'rhumato',date:addDays(today,17),time:'16:45',reminder:false},
+    {id:'demo5',kind:'medecin',date:addDays(today,-4),time:'11:15',reminder:false}
+  ]
+  return tx.table('settings').put({...DEFAULT_SETTINGS,onboardingCompleted:true,seenHighlights:HIGHLIGHTS_ID,reminderDayBefore:false,reminderSameDay:false,appointments}).then(()=>{})
+})
 
 // Gestion des connexions concurrentes (ancienne version restée ouverte en arrière-plan) :
 // - blocked : NOTRE ouverture/mise à jour attend qu'une autre connexion se ferme
@@ -165,6 +179,7 @@ export function getSiteLabel(site?: InjectionSite, pair = false): string {
  * Keeps past 'done' and 'shifted' records untouched.
  */
 export async function initializeInjectionSchedule(params: {
+  care?:Care
   profiles?: AppSettings["profiles"]
   treatmentName?: string
   nextInjectionDate: string
@@ -181,7 +196,8 @@ export async function initializeInjectionSchedule(params: {
     const resolvedTreatment =
       treatmentName?.trim() || currentSettings?.treatmentName || DEFAULT_SETTINGS.treatmentName
     const doseMg = extractDoseMg(resolvedTreatment)
-    const oral = isOralTreatment(resolvedTreatment)
+    const care=params.care??readCare(undefined,resolvedTreatment)
+    const oral=care.route!=='injection'
 
     const nowIso = new Date().toISOString()
     const records: InjectionRecord[] = []
@@ -205,6 +221,7 @@ export async function initializeInjectionSchedule(params: {
     await db.injections.bulkAdd(records)
     await db.settings.update('default', {
       ...(params.profiles ? {profiles:params.profiles}:{}),
+      care,
       treatmentName: resolvedTreatment,
       cycleDays,
       lastInjectionSite: oral ? undefined : lastSite,
@@ -249,7 +266,7 @@ export async function ensureUpcomingInjections(horizonCount = 12): Promise<void>
 
   const needed = horizonCount - planned.length
   const nowIso = new Date().toISOString()
-  const oral = isOralTreatment(settings.treatmentName)
+  const oral = routeOf(settings)!=='injection'
   const doseMg = extractDoseMg(settings.treatmentName)
   const newRecords: InjectionRecord[] = []
 
@@ -290,7 +307,7 @@ export async function markInjectionDone(params: {
 
   await db.transaction('rw', db.injections, db.settings, async () => {
     const settings = (await db.settings.get('default')) ?? DEFAULT_SETTINGS
-    const oral = isOralTreatment(settings.treatmentName)
+    const oral = routeOf(settings)!=='injection'
     const site = oral ? undefined : params.site
     const twoPens = !oral && usesTwoPens(settings)
     const site2 = twoPens && site ? (params.site2 ?? getPairedSite(site)) : undefined
@@ -300,6 +317,7 @@ export async function markInjectionDone(params: {
 
     await db.injections.update(injectionId, {
       status: 'done',
+      route:routeOf(settings),medicine:settings.treatmentName,
       actualDate,
       site,
       site2,
@@ -357,7 +375,7 @@ export async function shiftInjectionAndRecalculate(params: {
   if (shiftDays === 0) return
 
   const settings = await ensureDefaultSettings()
-  const oral = isOralTreatment(settings.treatmentName)
+  const oral = routeOf(settings)!=='injection'
 
   await db.transaction('rw', db.injections, async () => {
     const target = await db.injections.get(injectionId)
@@ -437,13 +455,13 @@ export async function updateCycleDaysAndRecalculate(newCycleDays: number): Promi
  * Applique un changement de traitement principal aux prises encore prévues :
  * dose recalculée depuis le nom, sites de rotation retirés (oral) ou ajoutés (injectable).
  */
-export async function applyTreatmentToPlanned(treatmentName: string): Promise<void> {
-  const oral = isOralTreatment(treatmentName)
+export async function applyTreatmentToPlanned(treatmentName: string,care?:Care): Promise<void> {
+  const oral=care?care.route!=='injection':isOralTreatment(treatmentName)
   const doseMg = extractDoseMg(treatmentName)
 
   await db.transaction('rw', db.injections, db.settings, async () => {
     const settings = await db.settings.get('default')
-    await db.settings.update('default', { treatmentName })
+    await db.settings.update('default', { treatmentName,care })
 
     const planned = await db.injections.where('status').equals('planned').sortBy('scheduledDate')
     let rollingSite = settings?.lastInjectionSite
@@ -471,7 +489,7 @@ export async function applyInjectionZonesToPlanned(
   await db.transaction('rw', db.injections, db.settings, async () => {
     const settings = (await db.settings.get('default')) ?? DEFAULT_SETTINGS
     await db.settings.update('default', { injectionZones: preference })
-    if (isOralTreatment(settings.treatmentName)) return
+    if (routeOf(settings)!=='injection') return
 
     const planned = await db.injections.where('status').equals('planned').sortBy('scheduledDate')
     let rollingSite = settings.lastInjectionSite
@@ -491,7 +509,7 @@ export async function applyPensPerDoseToPlanned(pensPerDose: 1 | 2): Promise<voi
   await db.transaction('rw', db.injections, db.settings, async () => {
     const settings = (await db.settings.get('default')) ?? DEFAULT_SETTINGS
     await db.settings.update('default', { pensPerDose })
-    if (isOralTreatment(settings.treatmentName)) return
+    if (routeOf(settings)!=='injection') return
 
     const planned = await db.injections.where('status').equals('planned').sortBy('scheduledDate')
     let rollingSite = settings.lastInjectionSite
@@ -716,6 +734,7 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
       throw new BackupFormatError(t('backupError.lab', { n: i + 1 }))
     }
     const lab: Record<string, unknown> = { ...raw, pdfBlob: decodeBlob(raw.pdfBlob) }
+ if(raw.measures)lab.measures=cleanMeasures(raw.measures)
     for (const key of LAB_NUMERIC_KEYS) lab[key] = optionalNumber(raw[key])
     if (typeof lab.createdAt !== 'string') lab.createdAt = new Date().toISOString()
     return lab as unknown as LabResult
@@ -769,6 +788,8 @@ export function parseBackupJson(jsonText: string): ParsedBackup {
     return {
       ...DEFAULT_SETTINGS,
       ...raw,
+      secondaryCare:raw.secondaryCare?readCare(raw.secondaryCare,typeof raw.secondaryTreatmentName==='string'?raw.secondaryTreatmentName:''):undefined,
+      care:raw.care?readCare(raw.care,typeof raw.treatmentName==='string'?raw.treatmentName:''):undefined,
       profiles: cleanProfiles(raw.profiles),
       vaccinations,
       doctorQuestions,

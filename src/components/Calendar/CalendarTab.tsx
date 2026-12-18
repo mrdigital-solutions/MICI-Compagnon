@@ -6,22 +6,18 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  FlaskConical,
+
   MapPin,
   Package,
-  Stethoscope,
+
   Syringe,
+  Droplet,
+  Pill,
   Thermometer,
 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
-import {
-  db,
-  getNextRecommendedSite,
-  getPairedSite,
-  getSiteLabel,
-  usesTwoPens,
-} from '../../db/database'
+import { db, getNextRecommendedSite, getPairedSite, getSiteLabel, usesTwoPens } from '../../db/database'
 import { quickWrite } from '../../db/dbHealth'
 import { formatNumber, useI18n } from '../../i18n'
 import { displayShiftReason, displayTreatment } from '../../i18n/dataLabels'
@@ -37,7 +33,7 @@ import {
   getWeekdayLabels,
 } from '../../utils/dateUtils'
 import { downloadInjectionIcs } from '../../utils/icsCalendar'
-import { isOralTreatment } from '../../utils/treatment'
+import { routeOf, infusionInfo, routeLabel } from '../../utils/care'
 import { RichText } from '../Common/RichText'
 import { WellnessTipTicker } from '../Wellness/WellnessTipTicker'
 import { AppointmentsSection } from '../Labs/AppointmentsSection'
@@ -50,12 +46,7 @@ interface CalendarTabProps {
 }
 
 function getSymptomDotClass(entry: DailyEntry): string {
-  const maxScore = Math.max(
-    entry.digestivePain,
-    entry.jointPain,
-    entry.fatigue,
-    entry.migraine ?? 0,
-  )
+  const maxScore = Math.max(entry.digestivePain, entry.jointPain, entry.fatigue, entry.migraine ?? 0)
   if (entry.feverOrInfection || maxScore >= 4) return 'bg-rose-500'
   if (maxScore === 3) return 'bg-orange-500'
   if (maxScore >= 1) return 'bg-amber-400'
@@ -63,7 +54,7 @@ function getSymptomDotClass(entry: DailyEntry): string {
 }
 
 export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
-  const { t, tn } = useI18n()
+  const { t, tn, language } = useI18n()
   const today = getTodayKey()
   const [viewYear, setViewYear] = useState(() => new Date().getFullYear())
   const [viewMonth, setViewMonth] = useState(() => new Date().getMonth())
@@ -93,10 +84,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
     return map
   }, [injections])
 
-  const nextPlanned = useMemo(
-    () => (injections ?? []).find((inj) => inj.status === 'planned'),
-    [injections],
-  )
+  const nextPlanned = useMemo(() => (injections ?? []).find((inj) => inj.status === 'planned'), [injections])
 
   const recentHistory = useMemo(
     () =>
@@ -111,40 +99,26 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
     const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`
     return (dailyEntries ?? []).filter((e) => {
       if (!e.date.startsWith(monthPrefix)) return false
-      const maxScore = Math.max(
-        e.digestivePain,
-        e.jointPain,
-        e.fatigue,
-        e.migraine ?? 0,
-      )
+      const maxScore = Math.max(e.digestivePain, e.jointPain, e.fatigue, e.migraine ?? 0)
       return maxScore <= 1 && !e.feverOrInfection
     }).length
   }, [dailyEntries, viewYear, viewMonth])
 
   // Jours avec un examen ou un rendez-vous (repère sur la grille du mois)
   const appointmentDates = useMemo(
-    () => new Set((settings.appointments ?? []).map((a) => a.date)),
-    [settings.appointments],
+    ()=>new Set([...(settings.appointments??[]).map(a=>a.date),settings.nextDoctorAppointment,settings.nextLabDate].filter(Boolean)),[settings.appointments,settings.nextDoctorAppointment,settings.nextLabDate],
   )
 
   const secondaryDates = useMemo(() => {
     const set = new Set<string>()
-    if (
-      !settings.secondaryTreatmentName ||
-      !settings.secondaryNextDate ||
-      !settings.secondaryCycleDays
-    ) {
+    if (!settings.secondaryTreatmentName || !settings.secondaryNextDate || !settings.secondaryCycleDays) {
       return set
     }
     for (let i = 0; i < 16; i++) {
       set.add(addDays(settings.secondaryNextDate, i * settings.secondaryCycleDays))
     }
     return set
-  }, [
-    settings.secondaryTreatmentName,
-    settings.secondaryNextDate,
-    settings.secondaryCycleDays,
-  ])
+  }, [settings.secondaryTreatmentName, settings.secondaryNextDate, settings.secondaryCycleDays])
 
   const grid = useMemo(() => getMonthGrid(viewYear, viewMonth), [viewYear, viewMonth])
 
@@ -172,13 +146,17 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
     setViewMonth(d.getMonth())
   }
 
-  const oral = isOralTreatment(settings.treatmentName)
+  const route = routeOf(settings)
+  const oral = route !== 'injection',
+    iv = route === 'infusion',
+    en = language === 'en'
+  const RouteIcon = route === 'infusion' ? Droplet : route === 'oral' ? Pill : Syringe
+  const role = settings.care?.role
   const treatment = displayTreatment(settings.treatmentName)
   const daysUntilNext = nextPlanned ? diffDays(today, nextPlanned.scheduledDate) : null
   const twoPens = !oral && usesTwoPens(settings)
   const recommendedSite =
-    nextPlanned?.site ??
-    getNextRecommendedSite(settings.lastInjectionSite, settings.injectionZones, twoPens)
+    nextPlanned?.site ?? getNextRecommendedSite(settings.lastInjectionSite, settings.injectionZones, twoPens)
   const pairedRecommended = twoPens ? getPairedSite(recommendedSite) : undefined
   // Stock bas : moins d'une prise en réserve (1 stylo, ou 2 quand la dose en demande 2)
   const lowStockLimit = twoPens ? 2 : 1
@@ -217,32 +195,44 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                   : 'bg-amber-500/15 text-amber-600'
             }`}
           >
-            {daysUntilNext < 0 ? (
-              <AlertCircle className="w-5 h-5" />
-            ) : (
-              <BellRing className="w-5 h-5" />
-            )}
+            {daysUntilNext < 0 ? <AlertCircle className="w-5 h-5" /> : <BellRing className="w-5 h-5" />}
           </div>
           <div className="text-[13px] leading-relaxed">
             <p className="font-bold">
               {daysUntilNext < 0
                 ? tn(
-                    oral ? 'calendar.overdue.oral' : 'calendar.overdue.injection',
+                    iv
+                      ? 'calendar.overdue.infusion'
+                      : oral
+                        ? 'calendar.overdue.oral'
+                        : 'calendar.overdue.injection',
                     Math.abs(daysUntilNext),
                   )
                 : daysUntilNext === 0
-                  ? t(oral ? 'calendar.dueToday.oral' : 'calendar.dueToday.injection', {
-                      treatment,
-                    })
-                  : t(oral ? 'calendar.dueTomorrow.oral' : 'calendar.dueTomorrow.injection', {
-                      treatment,
-                    })}
+                  ? t(
+                      iv
+                        ? 'calendar.dueToday.infusion'
+                        : oral
+                          ? 'calendar.dueToday.oral'
+                          : 'calendar.dueToday.injection',
+                      {
+                        treatment,
+                      },
+                    )
+                  : t(
+                      iv
+                        ? 'calendar.dueTomorrow.infusion'
+                        : oral
+                          ? 'calendar.dueTomorrow.oral'
+                          : 'calendar.dueTomorrow.injection',
+                      {
+                        treatment,
+                      },
+                    )}
             </p>
             {!oral && (
               <p className="text-slate-600 dark:text-slate-300 mt-0.5">
-                <RichText
-                  text={t('calendar.siteAdvice', { site: getSiteLabel(recommendedSite, twoPens) })}
-                />
+                <RichText text={t('calendar.siteAdvice', { site: getSiteLabel(recommendedSite, twoPens) })} />
               </p>
             )}
           </div>
@@ -258,8 +248,11 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
-                    <Syringe className="w-3.5 h-3.5" />
-                    {t(oral ? 'calendar.next.oral' : 'calendar.next.injection')} · {treatment}
+                    <RouteIcon className="w-3.5 h-3.5" />
+                    {t(
+                      iv ? 'calendar.next.infusion' : oral ? 'calendar.next.oral' : 'calendar.next.injection',
+                    )}{' '}
+                    · {treatment}
                   </span>
                   <h2 className="text-xl font-extrabold capitalize mt-1 text-slate-900 dark:text-white">
                     {formatDate(nextPlanned.scheduledDate)}
@@ -276,36 +269,57 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                 </span>
               </div>
 
+              {role && role !== 'self' && (
+                <p className="text-sm font-bold text-teal-700 dark:text-teal-300">
+                  {role === 'parent'
+                    ? en
+                      ? 'My child’s schedule'
+                      : 'Suivi de mon enfant'
+                    : en
+                      ? 'My loved one’s schedule'
+                      : 'Suivi de mon proche'}
+                </p>
+              )}
+              {iv && (
+                <div className="mt-2 text-sm space-y-1 break-words">
+                  <p>{infusionInfo(settings.care)}</p>
+                  {settings.care?.phone && (
+                    <a className="underline" href={'tel:' + settings.care.phone.replace(/[^+0-9]/g, '')}>
+                      {settings.care.phone}
+                    </a>
+                  )}
+                </div>
+              )}
               {/* Rotation sites mini-strip (injectables uniquement) */}
               {!oral && (
-              <div className="mt-4 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                    <MapPin className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                    {t('calendar.rotation')}
-                  </span>
-                  <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
-                    {tn('calendar.cycle', settings.cycleDays)}
-                  </span>
+                <div className="mt-4 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+                      <MapPin className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      {t('calendar.rotation')}
+                    </span>
+                    <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                      {tn('calendar.cycle', settings.cycleDays)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {INJECTION_SITES.map((s) => {
+                      const isRec = s.id === recommendedSite || s.id === pairedRecommended
+                      return (
+                        <div
+                          key={s.id}
+                          className={`text-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition-all ${
+                            isRec
+                              ? 'bg-teal-600 text-white shadow-xs'
+                              : 'bg-white dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/50'
+                          }`}
+                        >
+                          {t(`site.short.${s.id}`)}
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {INJECTION_SITES.map((s) => {
-                    const isRec = s.id === recommendedSite || s.id === pairedRecommended
-                    return (
-                      <div
-                        key={s.id}
-                        className={`text-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition-all ${
-                          isRec
-                            ? 'bg-teal-600 text-white shadow-xs'
-                            : 'bg-white dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/50'
-                        }`}
-                      >
-                        {t(`site.short.${s.id}`)}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
               )}
 
               <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -335,6 +349,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                     settings.treatmentName,
                     settings.reminderHour,
                     twoPens,
+                    settings,
                   )
                 }
                 className="mt-2.5 w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 dark:bg-slate-800/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors"
@@ -345,44 +360,44 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
 
               {/* Pen Stock tracker (injectables uniquement) */}
               {!oral && (
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[13px]">
-                <div className="flex items-center gap-2">
-                  <Package className="w-4 h-4 text-slate-400" />
-                  <span className="text-slate-600 dark:text-slate-300">
-                    {t('calendar.stock')}{' '}
-                    <strong
-                      className={`text-sm font-extrabold ${
-                        (settings.penStock ?? 0) <= lowStockLimit
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-slate-900 dark:text-white'
-                      }`}
-                    >
-                      {tn('calendar.pens', settings.penStock ?? 0)}
-                    </strong>
-                  </span>
-                  {settings.penStock !== undefined && settings.penStock <= lowStockLimit && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                      {t('calendar.pharmacy')}
+                <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[13px]">
+                  <div className="flex items-center gap-2">
+                    <Package className="w-4 h-4 text-slate-400" />
+                    <span className="text-slate-600 dark:text-slate-300">
+                      {t('calendar.stock')}{' '}
+                      <strong
+                        className={`text-sm font-extrabold ${
+                          (settings.penStock ?? 0) <= lowStockLimit
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-900 dark:text-white'
+                        }`}
+                      >
+                        {tn('calendar.pens', settings.penStock ?? 0)}
+                      </strong>
                     </span>
-                  )}
+                    {settings.penStock !== undefined && settings.penStock <= lowStockLimit && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                        {t('calendar.pharmacy')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => adjustStock(-1)}
+                      className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-200"
+                    >
+                      -1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adjustStock(2)}
+                      className="px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-bold hover:bg-teal-100"
+                    >
+                      {t('calendar.addBox')}
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => adjustStock(-1)}
-                    className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-200"
-                  >
-                    -1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => adjustStock(2)}
-                    className="px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-bold hover:bg-teal-100"
-                  >
-                    {t('calendar.addBox')}
-                  </button>
-                </div>
-              </div>
               )}
             </section>
           )}
@@ -392,10 +407,14 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
             <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-indigo-200/70 dark:border-indigo-800/40 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                  {t('calendar.second')} · {tn('calendar.cycle', settings.secondaryCycleDays ?? 7)}
+                  {settings.secondaryCare
+                    ? routeLabel(settings.secondaryCare.route, en)
+                    : t('calendar.second')}{' '}
+                  · {tn('calendar.cycle', settings.secondaryCycleDays ?? 7)}
                 </span>
                 <p className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                   {displayTreatment(settings.secondaryTreatmentName)}
+                  {settings.secondaryCare?.time && ' · ' + settings.secondaryCare.time}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   <span className="capitalize">
@@ -423,81 +442,20 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                 onClick={markSecondaryDone}
                 className="shrink-0 px-3.5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors"
               >
-                {t('calendar.doseTaken')}
+                {settings.secondaryCare?.route === 'infusion'
+                  ? en
+                    ? 'Infusion done'
+                    : 'Perfusion faite'
+                  : t('calendar.doseTaken')}
               </button>
             </section>
           )}
 
+          <AppointmentsSection />
           {/* Rotating Wellness & Lifestyle Tip */}
           <WellnessTipTicker />
 
-          {/* Upcoming Medical Appointments */}
-          {(settings.nextDoctorAppointment || settings.nextLabDate) && (
-            <section className="rounded-3xl bg-white/80 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {t('calendar.appointments')}
-              </h3>
-              {settings.nextDoctorAppointment && (
-                <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 text-sm">
-                  <div className="flex items-center gap-2.5">
-                    <Stethoscope className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100">
-                        {t('calendar.gastro')}
-                      </p>
-                      <p className="text-xs text-slate-500 capitalize">
-                        {formatDate(settings.nextDoctorAppointment, {
-                          day: 'numeric',
-                          month: 'long',
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-extrabold text-sm">
-                    {(() => {
-                      const d = diffDays(today, settings.nextDoctorAppointment)
-                      return d === 0
-                        ? t('common.today')
-                        : d > 0
-                          ? tn('calendar.daysToGo', d)
-                          : t('common.past')
-                    })()}
-                  </span>
-                </div>
-              )}
-              {settings.nextLabDate && (
-                <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 text-sm">
-                  <div className="flex items-center gap-2.5">
-                    <FlaskConical className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-slate-800 dark:text-slate-100">
-                        {t('calendar.bloodTest')}
-                      </p>
-                      <p className="text-xs text-slate-500 capitalize">
-                        {formatDate(settings.nextLabDate, {
-                          day: 'numeric',
-                          month: 'long',
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-extrabold text-sm">
-                    {(() => {
-                      const d = diffDays(today, settings.nextLabDate)
-                      return d === 0
-                        ? t('common.today')
-                        : d > 0
-                          ? tn('calendar.daysToGo', d)
-                          : t('common.past')
-                    })()}
-                  </span>
-                </div>
-              )}
-            </section>
-          )}
 
-          {/* Examens et rendez-vous (Premium pour ajouter ; les deux champs ci-dessus restent gratuits) */}
-          <AppointmentsSection compact />
 
           {/* Recent Injection History */}
           {recentHistory.length > 0 && (
@@ -535,7 +493,11 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                           {inj.status === 'done'
                             ? inj.site
                               ? getSiteLabel(inj.site, Boolean(inj.site2))
-                              : t('calendar.doseConfirmed')
+                              : inj.route === 'infusion'
+                                ? en
+                                  ? 'Infusion completed'
+                                  : 'Perfusion réalisée'
+                                : t('calendar.doseConfirmed')
                             : inj.shiftReason
                               ? displayShiftReason(inj.shiftReason)
                               : t('calendar.shiftedDefault')}
@@ -568,9 +530,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {t('calendar.tapDay')}
-              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('calendar.tapDay')}</p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
@@ -622,7 +582,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
 
               return (
                 <button
-                  key={cell.dateKey}
+                  key={cell.dateKey} data-day={cell.dateKey}
                   type="button"
                   onClick={() => onSelectDay(cell.dateKey)}
                   className={`relative h-14 sm:h-16 rounded-2xl flex flex-col items-center justify-between py-2 transition-all border ${
@@ -642,13 +602,13 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                   <div className="flex items-center justify-center gap-1 min-h-[12px]">
                     {hasDone && (
                       <span
-                        title={t('calendar.dot.done')}
+                        title={oral ? routeLabel(route, en) : t('calendar.dot.done')}
                         className="w-2.5 h-2.5 rounded-full bg-emerald-500"
                       />
                     )}
                     {hasPlanned && (
                       <span
-                        title={t('calendar.dot.planned')}
+                        title={oral ? routeLabel(route, en) : t('calendar.dot.planned')}
                         className="w-2.5 h-2.5 rounded-full bg-teal-500 ring-2 ring-teal-500/25"
                       />
                     )}
@@ -660,7 +620,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                     )}
                     {hasShifted && (
                       <span
-                        title={t('calendar.dot.shifted')}
+                        title={oral ? routeLabel(route, en) : t('calendar.dot.shifted')}
                         className="w-2.5 h-2.5 rounded-full bg-amber-500"
                       />
                     )}
@@ -676,9 +636,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
                         className={`w-2.5 h-2.5 rounded-full ${getSymptomDotClass(entry)}`}
                       />
                     )}
-                    {entry?.feverOrInfection && (
-                      <Thermometer className="w-3 h-3 text-rose-500" />
-                    )}
+                    {entry?.feverOrInfection && <Thermometer className="w-3 h-3 text-rose-500" />}
                   </div>
                 </button>
               )
@@ -689,19 +647,24 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
           <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />{' '}
-              {t('calendar.legend.planned')}
+              {oral
+                ? iv
+                  ? en
+                    ? 'Planned infusion'
+                    : 'Perfusion prévue'
+                  : en
+                    ? 'Planned dose'
+                    : 'Prise prévue'
+                : t('calendar.legend.planned')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{' '}
-              {t('calendar.legend.done')}
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> {t('calendar.legend.done')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />{' '}
-              {t('calendar.legend.shifted')}
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> {t('calendar.legend.shifted')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />{' '}
-              {t('calendar.legend.flare')}
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> {t('calendar.legend.flare')}
             </span>
             {appointmentDates.size > 0 && (
               <span className="inline-flex items-center gap-1.5">
@@ -715,6 +678,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
 
       {confirmTarget && (
         <ConfirmInjectionModal
+          route={route}
           injection={confirmTarget}
           treatmentName={settings.treatmentName}
           lastSite={settings.lastInjectionSite}
@@ -726,6 +690,7 @@ export function CalendarTab({ settings, onSelectDay }: CalendarTabProps) {
 
       {shiftTarget && (
         <ShiftInjectionModal
+          route={route}
           injection={shiftTarget}
           cycleDays={settings.cycleDays}
           onClose={() => setShiftTarget(null)}

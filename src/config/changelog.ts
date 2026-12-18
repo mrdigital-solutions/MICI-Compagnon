@@ -10,6 +10,16 @@ export interface Release {
 export const CHANGELOG: Record<Language, Release[]> = {
   fr: [
     {
+      version: '1.2.0 — déc. 2026',
+      items: [
+        'Nouveau : perfusion IV (Remicade, Entyvio…). Dans Paramètres → Mes traitements, choisissez « Perfusion IV » : intervalle en semaines, heure, hôpital, service et rappel 7 jours avant.',
+        'Nouveau : suivi d’un proche ou d’un enfant. Dans « Mon profil santé », indiquez pour qui est le suivi ; le journal et le calendrier s’adaptent.',
+        'Analyses : courbes plus lisibles, et nouvelle vue « Tous les marqueurs » pour voir toutes vos analyses sur un même graphique, chacune de sa couleur.',
+        'Analyses : glycémie et HbA1c reconnues.',
+        'Rapport PDF : pour chaque analyse, l’historique de vos derniers résultats et une petite courbe.',
+      ],
+    },
+    {
       version: '1.1.0 — déc. 2026',
       items: [
         'Nouveau : « Mon profil santé ». Choisissez une ou plusieurs maladies (Crohn, RCH, spondyloarthrite, psoriasis…) et le journal s’adapte.',
@@ -44,6 +54,16 @@ export const CHANGELOG: Record<Language, Release[]> = {
     },
   ],
   en: [
+    {
+      version: '1.2.0 — Dec 2026',
+      items: [
+        'New: IV infusions (Remicade, Entyvio…). In Settings → Treatments, choose "IV infusion": interval in weeks, time, hospital, unit and a reminder 7 days before.',
+        'New: caring for a loved one or a child. In "Health profile", say who the tracking is for; the journal and calendar adapt.',
+        'Labs: clearer charts, and a new "All markers" view to see all your tests on one chart, each in its own colour.',
+        'Labs: blood sugar (glucose) and HbA1c are recognised.',
+        'PDF report: for each test, the history of your latest results and a small chart.',
+      ],
+    },
     {
       version: '1.1.0 — Dec 2026',
       items: [

@@ -1,38 +1,30 @@
-import {
-  AlertCircle,
-  CheckCircle2,
-  ClipboardPaste,
-  FileUp,
-  Loader2,
-  Sparkles,
-  X,
-} from 'lucide-react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef, useState } from 'react'
+import { AlertCircle, CheckCircle2, ClipboardPaste, FileUp, Loader2, Sparkles, X } from 'lucide-react'
+import { useRef, useState, useEffect } from 'react'
 import { db } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
 import { useI18n } from '../../i18n'
 import { SaveError } from '../Common/SaveError'
 import { usePremium } from '../../utils/premium'
-import type { PatientSex } from '../../types'
 import { formatDate, getTodayKey } from '../../utils/dateUtils'
+import type { LabResult } from '../../types'
+import { parseLabText, type ParsedLabDraft } from '../../utils/labParser'
 import {
-  LAB_MARKERS,
-  formatRefText,
-  getMarkerRange,
-  parseLabText,
-  type LabMarkerKey,
-  type ParsedLabDraft,
-} from '../../utils/labParser'
-
-const SEX_PROMPT_DISMISSED_KEY = 'mici_sex_prompt_dismissed'
-
+  type Measure,
+  measures,
+  withMeasures,
+  extractMeasures,
+  keyFor,
+  valid,
+} from '../../utils/observations'
+import { MeasureEditor } from './MeasureEditor'
 interface ImportLabModalProps {
+  autoRead?: boolean
+  initial?: LabResult
   initialMode?: 'import' | 'manual'
   onClose: () => void
 }
 
-export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabModalProps) {
+export function ImportLabModal({ autoRead, initial, initialMode = 'import', onClose }: ImportLabModalProps) {
   const { language, t, tn } = useI18n()
   const premium = usePremium()
   const [mode, setMode] = useState<'pdf' | 'text' | 'manual'>(
@@ -50,49 +42,91 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
   const [mergeConfirmedFor, setMergeConfirmedFor] = useState<string | null>(null)
   const [mergeWarning, setMergeWarning] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const settings = useLiveQuery(() => db.settings.get('default'), [])
-  const patientSex = settings?.patientSex
-  const [sexPromptDismissed, setSexPromptDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(SEX_PROMPT_DISMISSED_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  // Demandé au premier bilan seulement, tant que le sexe n'est pas renseigné
-  const showSexPrompt = Boolean(settings) && !patientSex && !sexPromptDismissed
 
-  async function handleChooseSex(sex: PatientSex) {
+  const [draft, setDraft] = useState<ParsedLabDraft>(() => initial ?? { date: getTodayKey(), notes: '' })
+  const [rows, setRows] = useState<Measure[]>(() => (initial ? measures(initial) : []))
+
+  const [changes, setChanges] = useState<string[]>([])
+  const started = useRef(false)
+  useEffect(() => {
+    if (autoRead && !started.current) {
+      started.current = true
+      void reread()
+    }
+  }, [autoRead])
+  async function reread() {
+    if (!initial?.pdfBlob || parsing) return
+    setParsing(true)
+    setSaveError(null)
+    const fr = language === 'fr'
     try {
-      await withSaveTimeout(() => db.settings.update('default', { patientSex: sex }))
-    } catch (err) {
-      setSaveError(describeSaveError(err))
+      const { extractTextFromPdf } = await import('../../utils/pdfText')
+      const text = await extractTextFromPdf(
+        new File([initial.pdfBlob], 'import.pdf', { type: 'application/pdf' }),
+      )
+      const parsed = parseLabText(text)
+      if (parsed.date !== initial.date) {
+        setSaveError(
+          fr
+            ? 'La date détectée diffère de celle du bilan. Vérifiez le PDF.'
+            : 'Report dates differ. Check the PDF.',
+        )
+        return
+      }
+      const found = extractMeasures(text, parsed)
+      if (!found.length) throw Error()
+      const next = [...rows],
+        diff: string[] = []
+      let added = 0
+      for (const m of found) {
+        const i = next.findIndex((old) => keyFor(old) === keyFor(m))
+        if (i < 0) {
+          next.push(m)
+          added++
+          continue
+        }
+        const old = next[i]
+        const ref = m.ref || old.ref
+        if (m.value !== old.value || ref !== old.ref) {
+          diff.push(
+            m.name +
+              ' · ' +
+              old.value +
+              ' ' +
+              old.unit +
+              ' (' +
+              (old.ref || '—') +
+              ') → ' +
+              m.value +
+              ' ' +
+              m.unit +
+              ' (' +
+              (ref || '—') +
+              ')',
+          )
+          next[i] = { ...m, ref }
+        }
+      }
+      setChanges(diff)
+      setRows(next)
+      setParseMessage({
+        type: 'success',
+        text: fr
+          ? added + ' ajout(s), ' + diff.length + ' modification(s) proposées. Vérifiez avant d’enregistrer.'
+          : added + ' additions, ' + diff.length + ' proposed changes. Check before saving.',
+      })
+    } catch {
+      setSaveError(fr ? 'Lecture impossible. Bilan inchangé.' : 'Could not read the file. No changes made.')
+    } finally {
+      setParsing(false)
     }
   }
-
-  function handleSkipSex() {
-    setSexPromptDismissed(true)
-    try {
-      localStorage.setItem(SEX_PROMPT_DISMISSED_KEY, '1')
-    } catch {
-      // Stockage indisponible : la question réapparaîtra au prochain bilan
-    }
-  }
-
-  const [draft, setDraft] = useState<ParsedLabDraft>(() => ({
-    date: getTodayKey(),
-    notes: '',
-  }))
-
   function applyParsedText(text: string, sourceLabel: string, extra?: Partial<ParsedLabDraft>) {
     const parsed = parseLabText(text)
-    const foundCount = LAB_MARKERS.filter((m) => parsed[m.key] !== undefined).length
-    setDraft((prev) => ({
-      ...prev,
-      ...parsed,
-      ...extra,
-      notes: [prev.notes || sourceLabel, parsed.notes].filter(Boolean).join(' · '),
-    }))
+    const detected = extractMeasures(text, parsed)
+    setRows(detected)
+    const foundCount = detected.length
+    setDraft({ ...parsed, ...extra, notes: [sourceLabel, parsed.notes].filter(Boolean).join(' · ') })
     if (foundCount > 0) {
       setParseMessage({
         type: 'success',
@@ -101,25 +135,31 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
     } else {
       setParseMessage({
         type: 'warning',
-        text:
-          text.trim().length < 20
-            ? t('import.scanned')
-            : t('import.check'),
+        text: text.trim().length < 20 ? t('import.scanned') : t('import.check'),
       })
     }
   }
 
-  async function handlePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
+  const [queue, setQueue] = useState<File[]>([])
+  const scroll = useRef<HTMLDivElement>(null)
+  function handlePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? [])
     e.target.value = ''
-    if (!file) return
+    if (files.length) void readNext(files)
+  }
+  async function readNext([file, ...remaining]: File[]) {
+    setQueue(remaining)
+    setMergeConfirmedFor(null)
+    setMergeWarning(null)
+    setSaveError(null)
+    setRows([])
+    setDraft({ date: getTodayKey() })
+    scroll.current?.scrollTo(0, 0)
 
     setParsing(true)
     setParseMessage(null)
 
-    const pdfBlob = new Blob([await file.arrayBuffer()], {
-      type: file.type || 'application/pdf',
-    })
+    const pdfBlob = file.slice(0, file.size, 'application/pdf')
 
     try {
       const { extractTextFromPdf } = await import('../../utils/pdfText')
@@ -129,8 +169,9 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
         pdfBlob,
       })
     } catch {
+      setRows([])
       setDraft((prev) => ({
-        ...prev,
+        date: getTodayKey(),
         pdfFileName: file.name,
         pdfBlob,
         notes: prev.notes || t('import.sourcePdf', { name: file.name }),
@@ -143,24 +184,37 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
       setParsing(false)
     }
   }
-
-  function updateField(key: LabMarkerKey, rawValue: string) {
-    const normalized = rawValue.replace(',', '.')
-    const num = normalized === '' ? undefined : parseFloat(normalized)
-    setDraft((prev) => ({
-      ...prev,
-      [key]: num !== undefined && Number.isFinite(num) ? num : undefined,
-    }))
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
     setSaveError(null)
     try {
-      const existing = await withSaveTimeout(() =>
-        db.labResults.where('date').equals(draft.date).toArray(),
-      )
+      const clean = rows.map((m) => ({
+        name: m.name.trim(),
+        ref: m.ref.trim(),
+        unit: m.unit.trim(),
+        value: m.value.trim(),
+      }))
+      if (
+        !clean.every(valid) ||
+        new Set(clean.map(keyFor)).size !== clean.length ||
+        (!clean.length && !draft.pdfBlob && !draft.notes?.trim())
+      ) {
+        setSaveError(
+          language === 'fr'
+            ? 'Vérifiez les noms, valeurs, unités, références et doublons.'
+            : 'Check names, values, units, ranges and duplicates.',
+        )
+        return
+      }
+      const saved = withMeasures(draft, clean)
+      if (initial?.id !== undefined) {
+        const id = initial.id
+        await withSaveTimeout(() => db.labResults.update(id, saved))
+        onClose()
+        return
+      }
+      const existing = await withSaveTimeout(() => db.labResults.where('date').equals(draft.date).toArray())
       if (existing.length > 0 && mergeConfirmedFor !== draft.date) {
         setMergeConfirmedFor(draft.date)
         setMergeWarning(
@@ -172,16 +226,15 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
       }
       if (existing.length > 0) {
         const base = existing[0]
-        const definedUpdates: Partial<ParsedLabDraft> = {}
-        for (const marker of LAB_MARKERS) {
-          if (draft[marker.key] !== undefined) {
-            definedUpdates[marker.key] = draft[marker.key]
-          }
-        }
-        if (draft.notes?.trim()) definedUpdates.notes = draft.notes.trim()
-        if (draft.pdfFileName) definedUpdates.pdfFileName = draft.pdfFileName
-        if (draft.pdfBlob) definedUpdates.pdfBlob = draft.pdfBlob
-
+        const definedUpdates = withMeasures(
+          {
+            ...draft,
+            notes: draft.notes?.trim() || base.notes,
+            pdfBlob: draft.pdfBlob ?? base.pdfBlob,
+            pdfFileName: draft.pdfFileName ?? base.pdfFileName,
+          },
+          [...measures(base).filter((x) => !clean.some((m) => keyFor(x) === keyFor(m))), ...clean],
+        )
         if (base.id !== undefined) {
           const baseId = base.id
           await withSaveTimeout(() => db.labResults.update(baseId, definedUpdates))
@@ -189,12 +242,13 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
       } else {
         await withSaveTimeout(() =>
           db.labResults.add({
-            ...draft,
+            ...saved,
             createdAt: new Date().toISOString(),
           }),
         )
       }
-      onClose()
+      if (queue.length) await readNext(queue)
+      else onClose()
     } catch (err) {
       setSaveError(describeSaveError(err))
     } finally {
@@ -214,12 +268,8 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {t('import.title')}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {t('import.subtitle')}
-              </p>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">{t('import.title')}</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('import.subtitle')}</p>
             </div>
           </div>
           <button
@@ -232,44 +282,44 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1">
+        <div ref={scroll} className="p-5 space-y-4 overflow-y-auto flex-1">
           {/* 3-way mode switcher (lecture automatique PDF / texte : Premium) */}
-          {premium && (
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
-            <button
-              type="button"
-              onClick={() => setMode('pdf')}
-              className={`py-2 rounded-xl text-xs font-semibold transition-all ${
-                mode === 'pdf'
-                  ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {t('import.modePdf')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('text')}
-              className={`py-2 rounded-xl text-xs font-semibold transition-all ${
-                mode === 'text'
-                  ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {t('import.modeText')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('manual')}
-              className={`py-2 rounded-xl text-xs font-semibold transition-all ${
-                mode === 'manual'
-                  ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {t('import.modeManual')}
-            </button>
-          </div>
+          {premium && !initial && !queue.length && !parsing && (
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => setMode('pdf')}
+                className={`py-2 rounded-xl text-xs font-semibold transition-all ${
+                  mode === 'pdf'
+                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {t('import.modePdf')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('text')}
+                className={`py-2 rounded-xl text-xs font-semibold transition-all ${
+                  mode === 'text'
+                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {t('import.modeText')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('manual')}
+                className={`py-2 rounded-xl text-xs font-semibold transition-all ${
+                  mode === 'manual'
+                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {t('import.modeManual')}
+              </button>
+            </div>
           )}
 
           {language !== 'fr' && mode !== 'manual' && (
@@ -283,7 +333,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                disabled={parsing}
+                disabled={parsing || saving || !!queue.length}
                 className="w-full flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 border-dashed border-teal-300 dark:border-teal-700/60 bg-teal-50/50 dark:bg-teal-950/20 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer"
               >
                 {parsing ? (
@@ -300,13 +350,20 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                         : t('import.choosePdf')}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {t('import.choosePdfHelp')}
+                    {queue.length
+                      ? language === 'fr'
+                        ? queue.length + ' PDF en attente'
+                        : 'Remaining PDFs: ' + queue.length
+                      : language === 'fr'
+                        ? 'Sélectionnez un ou plusieurs PDF. Vérifiez chaque bilan avant de l’enregistrer.'
+                        : 'Choose one or more PDFs. Review each report before saving.'}
                   </p>
                 </div>
               </button>
               <input
                 ref={fileRef}
                 type="file"
+                multiple
                 accept=".pdf,application/pdf"
                 onChange={handlePdfUpload}
                 className="hidden"
@@ -327,6 +384,11 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
                   const val = e.target.value
                   setRawText(val)
                   if (val.trim()) applyParsedText(val, t('import.sourceText'))
+                  else {
+                    setRows([])
+                    setDraft({ date: getTodayKey() })
+                    setParseMessage(null)
+                  }
                 }}
                 placeholder={t('import.pastePlaceholder')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
@@ -334,6 +396,27 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
             </div>
           )}
 
+          {initial?.pdfBlob instanceof Blob && !parseMessage && (
+            <button
+              type="button"
+              className="w-full p-3 rounded-xl font-semibold text-sm text-teal-800 bg-teal-50"
+              disabled={parsing || saving || !!parseMessage}
+              onClick={reread}
+            >
+              {parsing
+                ? t('import.parsing')
+                : language === 'fr'
+                  ? 'Relire le PDF du bilan'
+                  : 'Read attached PDF again'}
+            </button>
+          )}
+          {changes.length > 0 && (
+            <ul className="text-xs space-y-1">
+              {changes.map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ul>
+          )}
           {parseMessage && (
             <div
               className={`flex items-start gap-2 p-3 rounded-2xl border text-xs ${
@@ -351,40 +434,6 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
             </div>
           )}
 
-          {showSexPrompt && (
-            <div className="p-3 rounded-2xl border border-teal-200/80 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30 space-y-2">
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                {t('import.sexPrompt')}
-              </p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                {t('import.sexHelp')}
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleChooseSex('F')}
-                  className="py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                >
-                  {t('settings.female')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChooseSex('M')}
-                  className="py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                >
-                  {t('settings.male')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSkipSex}
-                  className="py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400"
-                >
-                  {t('import.sexSkip')}
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Extracted / Manual form fields */}
           <div className="space-y-3 pt-1">
             <div>
@@ -393,6 +442,7 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
               </label>
               <input
                 type="date"
+                disabled={!!initial}
                 value={draft.date}
                 onChange={(e) => {
                   setDraft((p) => ({ ...p, date: e.target.value }))
@@ -403,38 +453,14 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {LAB_MARKERS.map((marker) => {
-                const hasVal = draft[marker.key] !== undefined
-                return (
-                  <div
-                    key={marker.key}
-                    className={`p-2.5 rounded-2xl border transition-colors ${
-                      hasVal
-                        ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-700/60'
-                        : 'bg-white dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/70'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <label className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                        {t(`lab.${marker.key}.short`)}
-                      </label>
-                      <span className="text-[10px] text-slate-400 shrink-0">
-                        {marker.unit} ({formatRefText(getMarkerRange(marker, patientSex).refText)})
-                      </span>
-                    </div>
-                    <input
-                      type="number"
-                      step="any"
-                      value={draft[marker.key] ?? ''}
-                      onChange={(e) => updateField(marker.key, e.target.value)}
-                      placeholder="—"
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white"
-                    />
-                  </div>
-                )
-              })}
-            </div>
+            {parseMessage && (
+              <p className="text-sm font-bold">
+                {language === 'fr'
+                  ? 'Vérifiez la date, les valeurs, les unités et les références avec le document original. Ajoutez les lignes manquantes.'
+                  : 'Check date, values, units and ranges against the original. Add missing results.'}
+              </p>
+            )}
+            <MeasureEditor rows={rows} onChange={setRows} />
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
@@ -465,19 +491,36 @@ export function ImportLabModal({ initialMode = 'import', onClose }: ImportLabMod
 
         {/* Sticky footer always visible on mobile */}
         <div className="px-5 py-3.5 border-t border-amber-100 dark:border-slate-800 bg-[#FFFCF8] dark:bg-slate-900 flex gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
-          >
-            {t('common.cancel')}
-          </button>
+          {queue.length > 0 ? (
+            <button
+              type="button"
+              className="text-sm font-bold"
+              disabled={saving || parsing}
+              onClick={() => void readNext(queue)}
+            >
+              {language === 'fr' ? 'Passer ce PDF' : 'Skip PDF'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300"
+            >
+              {t('common.cancel')}
+            </button>
+          )}
           <button
             type="submit"
             disabled={saving || parsing}
             className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm"
           >
-            {saving ? t('common.saving') : t('import.save')}
+            {saving
+              ? t('common.saving')
+              : queue.length
+                ? language === 'fr'
+                  ? 'Enregistrer et continuer'
+                  : 'Save and continue'
+                : t('import.save')}
           </button>
         </div>
       </form>

@@ -1,7 +1,8 @@
+import { infusionInfo, type Care } from './care'
 import type { AppSettings, Appointment, InjectionRecord } from '../types'
 import { diffDays, getTodayKey } from './dateUtils'
 import { getSiteLabel } from '../db/database'
-import { t } from '../i18n'
+import { getLanguage, t } from '../i18n'
 import { displayTreatment } from '../i18n/dataLabels'
 import { isOralTreatment } from './treatment'
 import { getNative, requestNativeNotificationPermission, type NativeReminder } from './native'
@@ -45,13 +46,25 @@ export function buildNativeReminders(
 ): NativeReminder[] {
   if (!nextInjection) return []
   const minutes = parseReminderHour(settings.reminderHour)
+  const sameDay =
+    settings.care?.route === 'infusion' && settings.care.time
+      ? Math.min(minutes, parseReminderHour(settings.care.time))
+      : minutes
   const list: NativeReminder[] = []
+  if (settings.care?.route === 'infusion' && settings.care.week) {
+    list.push({
+      id: 3,
+      at: reminderTime(nextInjection.scheduledDate, minutes, -7),
+      ...buildReminderText(nextInjection, settings.treatmentName, 7, false, settings.care),
+    })
+  }
   if (settings.reminderDayBefore) {
     const { title, body } = buildReminderText(
       nextInjection,
       settings.treatmentName,
       1,
       settings.pensPerDose === 2,
+      settings.care,
     )
     list.push({ id: 1, at: reminderTime(nextInjection.scheduledDate, minutes, -1), title, body })
   }
@@ -61,8 +74,9 @@ export function buildNativeReminders(
       settings.treatmentName,
       0,
       settings.pensPerDose === 2,
+      settings.care,
     )
-    list.push({ id: 2, at: reminderTime(nextInjection.scheduledDate, minutes, 0), title, body })
+    list.push({ id: 2, at: reminderTime(nextInjection.scheduledDate, sameDay, 0), title, body })
   }
   return list.filter((r) => r.at > now)
 }
@@ -81,14 +95,26 @@ export function buildAppointmentReminders(
   now: number = Date.now(),
 ): NativeReminder[] {
   const minutes = parseReminderHour(settings.reminderHour)
-  const upcoming = (appointments ?? [])
+  const records = [...(appointments ?? [])]
+  if (settings.quickReminders === true) {
+    for (const [kind, date] of [
+      ['gastro', settings.nextDoctorAppointment],
+      ['prise_de_sang', settings.nextLabDate],
+    ] as const) {
+      if (date && !records.some((a) => a.kind === kind && a.date === date && a.reminder))
+        records.push({ id: 'quick-' + kind, kind, date, reminder: true })
+    }
+  }
+  const upcoming = records
     .filter((a) => a.reminder)
     .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
     .filter((a) => reminderTime(a.date, 24 * 60 - 1, 0) > now)
     .slice(0, MAX_APPOINTMENT_ALARMS)
   const list: NativeReminder[] = []
   upcoming.forEach((a, i) => {
-    const kind = a.label?.trim() ? `${t(`appt.kind.${a.kind}`)} (${a.label.trim()})` : t(`appt.kind.${a.kind}`)
+    const kind = a.label?.trim()
+      ? `${t(`appt.kind.${a.kind}`)} (${a.label.trim()})`
+      : t(`appt.kind.${a.kind}`)
     const details = [a.time ? t('appt.at', { time: a.time }) : '', a.place?.trim() ?? '']
       .filter(Boolean)
       .join(' · ')
@@ -96,7 +122,12 @@ export function buildAppointmentReminders(
     const id = APPOINTMENT_ALARM_BASE + 2 * i
     list.push({ id, at: reminderTime(a.date, minutes, -1), title: t('appt.notifTomorrow', { kind }), body })
     const sameDay = a.time ? Math.min(minutes, Math.max(0, parseReminderHour(a.time) - 120)) : minutes
-    list.push({ id: id + 1, at: reminderTime(a.date, sameDay, 0), title: t('appt.notifToday', { kind }), body })
+    list.push({
+      id: id + 1,
+      at: reminderTime(a.date, sameDay, 0),
+      title: t('appt.notifToday', { kind }),
+      body,
+    })
   })
   return list.filter((r) => r.at > now)
 }
@@ -133,8 +164,28 @@ export function buildReminderText(
   daysUntil: number,
   /** 2 stylos par prise : le site est annoncé comme une paire (« les deux cuisses ») */
   twoPens = false,
+  care?: Care,
 ): { title: string; body: string } {
-  const kind = isOralTreatment(treatmentName) ? 'oral' : 'injection'
+  if (care?.route === 'infusion') {
+    const en = getLanguage() === 'en'
+    const when =
+      daysUntil === 7
+        ? en
+          ? 'in 7 days'
+          : 'dans 7 jours'
+        : daysUntil === 1
+          ? en
+            ? 'tomorrow'
+            : 'demain'
+          : en
+            ? 'today'
+            : 'aujourd’hui'
+    return {
+      title: (en ? 'Infusion ' : 'Perfusion ') + when,
+      body: [displayTreatment(treatmentName), infusionInfo(care)].filter(Boolean).join(' · '),
+    }
+  }
+  const kind = care?.route ?? (isOralTreatment(treatmentName) ? 'oral' : 'injection')
   const day = daysUntil === 0 ? 'today' : 'tomorrow'
   return {
     title: t(`notif.${day}Title.${kind}`, { treatment: displayTreatment(treatmentName) }),
@@ -157,8 +208,14 @@ export async function triggerLocalReminderIfNeeded(
   if (native) {
     try {
       const reminders = buildNativeReminders(nextInjection, settings, now.getTime())
-      if (appointmentReminders) {
-        reminders.push(...buildAppointmentReminders(settings.appointments, settings, now.getTime()))
+      if (appointmentReminders || settings.quickReminders === true) {
+        reminders.push(
+          ...buildAppointmentReminders(
+            appointmentReminders ? settings.appointments : [],
+            settings,
+            now.getTime(),
+          ),
+        )
       }
       native.scheduleReminders(JSON.stringify(reminders))
     } catch {
@@ -170,15 +227,25 @@ export async function triggerLocalReminderIfNeeded(
   }
 
   const minutesNow = now.getHours() * 60 + now.getMinutes()
-  if (minutesNow < parseReminderHour(settings.reminderHour)) return
 
   const today = getTodayKey()
   const daysUntil = diffDays(today, nextInjection.scheduledDate)
 
+  const normalHour = parseReminderHour(settings.reminderHour)
+  const dueHour =
+    daysUntil === 0 && settings.care?.route === 'infusion' && settings.care.time
+      ? Math.min(normalHour, parseReminderHour(settings.care.time))
+      : normalHour
+  if (minutesNow < dueHour) return
   const shouldNotifyDayBefore = settings.reminderDayBefore && daysUntil === 1
   const shouldNotifySameDay = settings.reminderSameDay && daysUntil === 0
 
-  if (!shouldNotifyDayBefore && !shouldNotifySameDay) return
+  if (
+    !shouldNotifyDayBefore &&
+    !shouldNotifySameDay &&
+    !(settings.care?.route === 'infusion' && settings.care.week && daysUntil === 7)
+  )
+    return
 
   const marker = `${today}:${daysUntil}`
   if (readMarker() === marker) return
@@ -188,6 +255,7 @@ export async function triggerLocalReminderIfNeeded(
     settings.treatmentName,
     daysUntil,
     settings.pensPerDose === 2,
+    settings.care,
   )
 
   try {

@@ -1,20 +1,16 @@
+import { Droplet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import {
-  Bubbles,
-  ChartNoAxesCombined,
-  HeartPulse,
-  MapPin,
-  Sparkles,
-  X,
-} from 'lucide-react'
+import { Bubbles, ChartNoAxesCombined, ChartSpline, HeartPulse, MapPin, Sparkles, X } from 'lucide-react'
 import { highlights, HIGHLIGHTS_ID } from '../../config/releaseHighlights'
 import { useI18n } from '../../i18n'
 import { db } from '../../db/database'
 import { describeSaveError, withSaveTimeout } from '../../db/dbHealth'
 import { HealthProfile } from '../HealthProfile'
 import { cleanProfiles, type Profile } from '../../utils/profile'
-const icons = [HeartPulse, MapPin, Bubbles, ChartNoAxesCombined]
+const icons = [Droplet, ChartSpline, HeartPulse, MapPin, Bubbles, ChartNoAxesCombined]
 const colors = [
+  'bg-sky-100 text-sky-800',
+  'bg-rose-100 text-rose-800',
   'bg-teal-100 text-teal-800',
   'bg-orange-100 text-orange-800',
   'bg-violet-100 text-violet-800',
@@ -97,17 +93,15 @@ export function WhatsNew({
       ) : (
         <div className="space-y-4">
           {highlights[language].map(([label, body], i) => {
-            const Icon = icons[i]
+            const Icon = icons[i] ?? Sparkles
             return (
               <div className="flex gap-3" key={label}>
-                <div className={'p-2.5 rounded-2xl self-start ' + colors[i]}>
+                <div className={'p-2.5 rounded-2xl self-start ' + (colors[i] ?? colors[0])}>
                   <Icon size={20} />
                 </div>
                 <div>
                   <h3 className="font-bold text-sm">{label}</h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                    {body}
-                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{body}</p>
                 </div>
               </div>
             )

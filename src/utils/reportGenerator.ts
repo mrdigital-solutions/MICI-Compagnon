@@ -1,4 +1,6 @@
-import { modulesFor, symptomLines, type Focus } from './profile'
+import { series, type Reading, label, stateText, decimal } from './observations'
+import { renderReport } from './renderReport'
+import { areas, modulesFor, symptomLines, type Focus } from './profile'
 import { COPYRIGHT } from '../config/support'
 import { getSiteLabel } from '../db/database'
 import { getLanguage, formatNumber, t, tn } from '../i18n'
@@ -15,14 +17,8 @@ import type { AppSettings, DailyEntry, InjectionRecord, LabResult } from '../typ
 import { computeHbi } from './hbi'
 import { VACCINE_PRESETS, getVaccineStatus } from './vaccines'
 import { diffDays, formatDate, formatShortDate } from './dateUtils'
-import {
-  LAB_MARKERS,
-  formatRefText,
-  getMarkerRange,
-  isMarkerOutOfRange,
-  type LabMarkerMeta,
-} from './labParser'
-import { isOralTreatment } from './treatment'
+
+import { routeOf } from './care'
 import { isNativeApp, saveBlob } from './native'
 
 export interface PeakDayInfo {
@@ -30,16 +26,6 @@ export interface PeakDayInfo {
   maxScore: number
   details: string[]
   isEndOfCycle: boolean
-}
-
-export interface LabComparisonItem {
-  meta: LabMarkerMeta
-  latestValue: number
-  latestDate: string
-  previousValue?: number
-  previousDate?: string
-  outOfRange: boolean
-  refText: string
 }
 
 export interface EndOfDoseBucket {
@@ -74,6 +60,9 @@ export interface VaccineReportLine {
 }
 
 export interface MedicalReportSummary {
+  painMap: { name: string; x: number; y: number; score: number }[]
+  readings: Reading[][]
+  patientName?: string
   profileLines: string[]
   ibdTitle: boolean
   cycleLines: string[]
@@ -82,6 +71,8 @@ export interface MedicalReportSummary {
   startDate: string
   endDate: string
   treatmentName: string
+  mixedRoutes: boolean
+  isInfusion: boolean
   isOral: boolean
   cycleDays: number
   doneInjections: InjectionRecord[]
@@ -107,7 +98,7 @@ export interface MedicalReportSummary {
   /** Libellés tels qu'enregistrés (à afficher avec displayFood / displayTag) */
   topSuspectedFoods: { food: string; count: number }[]
   topTags: { tag: string; count: number }[]
-  labComparisons: LabComparisonItem[]
+
   weight?: WeightSummary
   hbi?: HbiSummary
   vaccines: VaccineReportLine[]
@@ -204,6 +195,7 @@ export function buildMedicalReport(params: {
   includeQuestions?: boolean
   /** Inclure les notes libres du journal (non par défaut : elles peuvent être personnelles) */
   includeNotes?: boolean
+  includeName?: boolean
 }): MedicalReportSummary {
   const { startDate, endDate, settings, injections, dailyEntries, labResults } = params
   const { includeQuestions = true, includeNotes = false } = params
@@ -293,6 +285,11 @@ export function buildMedicalReport(params: {
   const cycleLines: string[] = []
   const en = getLanguage() === 'en'
   for (let i = 1; i < doneInjections.length; i++) {
+    if (
+      doneInjections[i - 1].medicine !== doneInjections[i].medicine ||
+      doneInjections[i - 1].route !== doneInjections[i].route
+    )
+      continue
     const from = doneInjections[i - 1].actualDate ?? doneInjections[i - 1].scheduledDate
     const to = doneInjections[i].actualDate ?? doneInjections[i].scheduledDate
     const span = diffDays(from, to)
@@ -375,26 +372,7 @@ export function buildMedicalReport(params: {
   // Lab comparisons (use labs up to endDate, or latest overall if none in range)
   const sortedLabs = [...labResults].sort((a, b) => a.date.localeCompare(b.date))
   const labsInOrBeforePeriod = sortedLabs.filter((l) => l.date <= endDate)
-  const referenceLabs = labsInOrBeforePeriod.length > 0 ? labsInOrBeforePeriod : sortedLabs
-
-  const labComparisons: LabComparisonItem[] = []
-  for (const meta of LAB_MARKERS) {
-    const withValue = referenceLabs.filter((l) => l[meta.key] !== undefined)
-    if (withValue.length === 0) continue
-    const latest = withValue[withValue.length - 1]
-    const previous = withValue.length >= 2 ? withValue[withValue.length - 2] : undefined
-    const latestValue = latest[meta.key]!
-
-    labComparisons.push({
-      meta,
-      latestValue,
-      latestDate: latest.date,
-      previousValue: previous?.[meta.key],
-      previousDate: previous?.date,
-      outOfRange: isMarkerOutOfRange(meta, latestValue, settings.patientSex),
-      refText: formatRefText(getMarkerRange(meta, settings.patientSex).refText),
-    })
-  }
+  const referenceLabs = labsInOrBeforePeriod
 
   const vaccineRecords = settings.vaccinations ?? []
   const vaccines: VaccineReportLine[] = VACCINE_PRESETS.map((preset) => {
@@ -421,7 +399,14 @@ export function buildMedicalReport(params: {
     startDate,
     endDate,
     treatmentName: displayTreatment(settings.treatmentName),
-    isOral: isOralTreatment(settings.treatmentName),
+    mixedRoutes: doneInjections.some(
+      (i) =>
+        (i.route && i.route !== routeOf(settings)) ||
+        (i.medicine && i.medicine !== settings.treatmentName) ||
+        (!i.route && routeOf(settings) === 'infusion'),
+    ),
+    isInfusion: routeOf(settings) === 'infusion',
+    isOral: routeOf(settings) === 'oral',
     cycleDays: settings.cycleDays,
     doneInjections,
     shiftedInjections,
@@ -445,14 +430,27 @@ export function buildMedicalReport(params: {
     peakDays,
     topSuspectedFoods,
     topTags,
-    labComparisons,
+
+    painMap: areas
+      .map(([key, fr, eng, x, y]) => ({
+        name: en ? eng : fr,
+        x,
+        y,
+        score: periodEntries.reduce((n, e) => Math.max(n, e.details?.pain?.[key] ?? 0), 0),
+      }))
+      .filter((a) => a.score > 0),
+    readings: series(referenceLabs),
+    patientName: params.includeName ? settings.patientName : undefined,
     weight: buildWeightSummary(periodEntries),
     profileLines: symptomLines(periodEntries, ids, params.focus),
     ibdTitle: ids.length === 0 || ids.some((i) => ['crohn', 'rch', 'ibd'].includes(i)),
     cycleLines,
     digestive: modules.digestive,
     hasTransit: modules.digestive && entriesWithStools.length > 0,
-    hbi: modules.crohn ? buildHbiSummary(periodEntries.filter((e) => e.crohnLogged !== false)) : undefined,
+    hbi:
+      modules.crohn && settings.care?.role !== 'parent'
+        ? buildHbiSummary(periodEntries.filter((e) => e.crohnLogged !== false))
+        : undefined,
     vaccines,
     openQuestions: includeQuestions
       ? (settings.doctorQuestions ?? [])
@@ -470,7 +468,7 @@ export function buildMedicalReport(params: {
 
 export function formatReportAsText(report: MedicalReportSummary): string {
   const lines: string[] = []
-  const kind = report.isOral ? 'oral' : 'injection'
+  const kind = report.isInfusion ? 'infusion' : report.isOral ? 'oral' : 'injection'
   const longDate = (key: string) => formatDate(key, { day: 'numeric', month: 'long', year: 'numeric' })
   const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`
 
@@ -480,6 +478,7 @@ export function formatReportAsText(report: MedicalReportSummary): string {
       : (getLanguage() === 'en' ? 'Follow-up report' : 'Bilan de suivi') + ' — ' + report.treatmentName,
   )
   lines.push(t('reportText.period', { start: longDate(report.startDate), end: longDate(report.endDate) }))
+  if (report.patientName) lines.push(report.patientName)
   lines.push('')
 
   if (report.openQuestions.length > 0) {
@@ -489,10 +488,17 @@ export function formatReportAsText(report: MedicalReportSummary): string {
   }
 
   lines.push(t('reportText.treatment', { treatment: report.treatmentName }))
-  lines.push(tn(`reportText.done.${kind}`, report.cycleDays, { done: report.doneInjections.length }))
+  if (report.mixedRoutes)
+    lines.push(
+      (getLanguage() === 'en' ? 'Recorded administrations: ' : 'Administrations enregistrées : ') +
+        report.doneInjections.length,
+    )
+  else lines.push(tn(`reportText.done.${kind}`, report.cycleDays, { done: report.doneInjections.length }))
   for (const inj of report.doneInjections) {
     const d = formatShortDate(inj.actualDate ?? inj.scheduledDate)
     const details = [
+      inj.route === 'infusion' ? (getLanguage() === 'en' ? 'Infusion' : 'Perfusion') : undefined,
+      inj.medicine,
       inj.site ? getSiteLabel(inj.site, Boolean(inj.site2)) : undefined,
       inj.doseMg > 0 ? `${formatNumber(inj.doseMg)} mg` : undefined,
     ].filter(Boolean)
@@ -521,116 +527,121 @@ export function formatReportAsText(report: MedicalReportSummary): string {
     )
   if (report.profileLines.length) lines.push(...report.profileLines, '')
   lines.push(tn('reportText.symptoms', report.totalLoggedDays))
-  if (report.digestive)
+  if (!report.totalLoggedDays)
     lines.push(
-      t('reportText.digestive', { days: report.digestiveDays, avg: formatNumber(report.avgDigestive) }),
+      getLanguage() === 'en'
+        ? 'No entries for this period.'
+        : 'Aucune saisie dans le journal sur cette période.',
     )
-  lines.push(
-    t('reportText.joint', { days: report.jointDays, avg: formatNumber(report.avgJoint) }),
-    t('reportText.fatigue', { days: report.fatigueDays, avg: formatNumber(report.avgFatigue) }),
-    t('reportText.migraine', { days: report.migraineDays, avg: formatNumber(report.avgMigraine) }),
-  )
-  if (report.virusDays > 0 || report.antibioticDays > 0) {
-    lines.push(t('reportText.infections', { virus: report.virusDays, antibiotics: report.antibioticDays }))
-  }
-  if (report.hasTransit) {
-    lines.push(
-      t('reportText.stools', {
-        avg: formatNumber(report.avgStoolCount),
-        liquid: report.liquidStoolDays,
-        nocturnal: report.nocturnalStoolDays,
-        blood: report.bloodStoolDays,
-      }),
-    )
-  }
-  if (report.feverDays > 0) {
-    lines.push(t('reportText.fever', { days: report.feverDays }))
-  }
-  if (report.peakDays.length > 0) {
-    lines.push(t('reportText.peaks', { count: report.peakDays.length }))
-    for (const p of report.peakDays) {
-      const peak = t('reportText.note', {
-        date: formatShortDate(p.date),
-        text: p.details.join(', '),
-      }).replace(/^- /, '')
-      lines.push(`  • ${peak}${p.isEndOfCycle ? ` ${t(`reportText.endOfCycle.${kind}`)}` : ''}`)
-    }
-  }
-  if (report.topSuspectedFoods.length > 0) {
-    lines.push(
-      t('reportText.foods', {
-        list: report.topSuspectedFoods.map((f) => `${displayFood(f.food)} (${f.count}x)`).join(', '),
-      }),
-    )
-  }
-  if (report.topTags.length > 0) {
-    lines.push(
-      t('reportText.tags', {
-        list: report.topTags.map((x) => `${displayTag(x.tag)} (${x.count}x)`).join(', '),
-      }),
-    )
-  }
-  if (report.hbi)
-    lines.push(
-      t('hbi.title') +
-        ' · ' +
-        (getLanguage() === 'en' ? 'estimated mean ' : 'moyenne estimée ') +
-        formatNumber(report.hbi.average) +
-        ' · max ' +
-        report.hbi.max,
-      t('journal.hbiHelp'),
-    )
-  if (report.weight) {
-    const w = report.weight
-    if (w.points.length >= 2) {
-      const change = t('reportText.weightChange', {
-        first: formatNumber(w.firstKg),
-        firstDate: formatShortDate(w.points[0].date),
-        last: formatNumber(w.lastKg),
-        lastDate: formatShortDate(w.points[w.points.length - 1].date),
-        change: signed(w.changeKg),
-        percent: signed(w.changePercent),
-      })
-      lines.push(w.significantLoss ? `${change} ${t('reportText.weightLoss')}` : change)
-    } else {
+  else {
+    if (report.digestive)
       lines.push(
-        t('reportText.weight', {
-          last: formatNumber(w.lastKg),
-          date: formatShortDate(w.points[0].date),
+        t('reportText.digestive', { days: report.digestiveDays, avg: formatNumber(report.avgDigestive) }),
+      )
+    lines.push(
+      t('reportText.joint', { days: report.jointDays, avg: formatNumber(report.avgJoint) }),
+      t('reportText.fatigue', { days: report.fatigueDays, avg: formatNumber(report.avgFatigue) }),
+      t('reportText.migraine', { days: report.migraineDays, avg: formatNumber(report.avgMigraine) }),
+    )
+    if (report.virusDays > 0 || report.antibioticDays > 0) {
+      lines.push(t('reportText.infections', { virus: report.virusDays, antibiotics: report.antibioticDays }))
+    }
+    if (report.hasTransit) {
+      lines.push(
+        t('reportText.stools', {
+          avg: formatNumber(report.avgStoolCount),
+          liquid: report.liquidStoolDays,
+          nocturnal: report.nocturnalStoolDays,
+          blood: report.bloodStoolDays,
         }),
       )
+    }
+    if (report.feverDays > 0) {
+      lines.push(t('reportText.fever', { days: report.feverDays }))
+    }
+    if (report.peakDays.length > 0) {
+      lines.push(t('reportText.peaks', { count: report.peakDays.length }))
+      for (const p of report.peakDays) {
+        const peak = t('reportText.note', {
+          date: formatShortDate(p.date),
+          text: p.details.join(', '),
+        }).replace(/^- /, '')
+        lines.push(`  • ${peak}${p.isEndOfCycle ? ` ${t(`reportText.endOfCycle.${kind}`)}` : ''}`)
+      }
+    }
+    if (report.topSuspectedFoods.length > 0) {
+      lines.push(
+        t('reportText.foods', {
+          list: report.topSuspectedFoods.map((f) => `${displayFood(f.food)} (${f.count}x)`).join(', '),
+        }),
+      )
+    }
+    if (report.topTags.length > 0) {
+      lines.push(
+        t('reportText.tags', {
+          list: report.topTags.map((x) => `${displayTag(x.tag)} (${x.count}x)`).join(', '),
+        }),
+      )
+    }
+    if (report.hbi)
+      lines.push(
+        t('hbi.title') +
+          ' · ' +
+          (getLanguage() === 'en' ? 'estimated mean ' : 'moyenne estimée ') +
+          formatNumber(report.hbi.average) +
+          ' · max ' +
+          report.hbi.max,
+        t('journal.hbiHelp'),
+      )
+    if (report.weight) {
+      const w = report.weight
+      if (w.points.length >= 2) {
+        const change = t('reportText.weightChange', {
+          first: formatNumber(w.firstKg),
+          firstDate: formatShortDate(w.points[0].date),
+          last: formatNumber(w.lastKg),
+          lastDate: formatShortDate(w.points[w.points.length - 1].date),
+          change: signed(w.changeKg),
+          percent: signed(w.changePercent),
+        })
+        lines.push(w.significantLoss ? `${change} ${t('reportText.weightLoss')}` : change)
+      } else {
+        lines.push(
+          t('reportText.weight', {
+            last: formatNumber(w.lastKg),
+            date: formatShortDate(w.points[0].date),
+          }),
+        )
+      }
     }
   }
   lines.push('')
 
   lines.push(t('reportText.labs'))
-  if (report.labComparisons.length === 0) {
-    lines.push(t('reportText.noLabs'))
-  } else {
-    for (const item of report.labComparisons) {
-      const parts = [
-        t('reportText.lab', {
-          marker: t(`lab.${item.meta.key}.short`),
-          date: formatShortDate(item.latestDate),
-          value: formatNumber(item.latestValue),
-          unit: item.meta.unit,
-          range: item.refText,
-        }),
-      ]
-      if (item.outOfRange) parts.push(t('reportText.outOfRange'))
-      if (item.previousValue !== undefined) {
-        parts.push(
-          t('reportText.labPrevious', {
-            value: formatNumber(item.previousValue),
-            date: formatShortDate(item.previousDate!),
-          }),
-        )
-      }
-      lines.push(parts.join(' '))
-    }
-    lines.push(`  ${t('reportText.labDisclaimer')}`)
+  if (!report.readings.length) lines.push(t('reportText.noLabs'))
+  for (const a of report.readings) {
+    const m = a.at(-1)!,
+      prev = a.at(-2),
+      en = getLanguage() === 'en'
+    lines.push(
+      '- ' +
+        label(m) +
+        ' (' +
+        longDate(m.date) +
+        (m.date < report.startDate ? (en ? ' • before period' : ' • avant période') : '') +
+        ') ' +
+        decimal(m.value) +
+        ' ' +
+        m.unit +
+        (m.ref ? ' · ' + decimal(m.ref) : '') +
+        ' [' +
+        stateText(m) +
+        ']' +
+        (prev
+          ? ' · ' + (en ? 'Previous ' : 'Précédent ') + decimal(prev.value) + ' (' + longDate(prev.date) + ')'
+          : ''),
+    )
   }
-
   // La section n'apparaît que si le carnet de vaccination est utilisé
   if (report.vaccines.some((v) => v.lastDate)) {
     lines.push('')
@@ -677,47 +688,17 @@ export async function exportReportToPdf(report: MedicalReportSummary): Promise<v
   // jsPDF (et ses dépendances) n'est chargé qu'au moment de l'export
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  const text = toPdfSafeText(formatReportAsText(report))
-  const lines = doc.splitTextToSize(text, 180)
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(14)
-  doc.setTextColor(15, 118, 110)
-  doc.text(
-    toPdfSafeText(
-      report.ibdTitle
-        ? t('reportText.pdfTitle')
-        : getLanguage() === 'en'
-          ? 'Follow-up report'
-          : 'Rapport de suivi',
-    ),
-    15,
-    18,
-  )
-
-  doc.setDrawColor(203, 213, 225)
-  doc.line(15, 22, 195, 22)
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10.5)
-  doc.setTextColor(30, 41, 59)
-
-  let y = 30
-  for (const line of lines) {
-    if (y > 278) {
-      doc.addPage()
-      y = 20
-    }
-    doc.text(line, 15, y)
-    y += 5.8
-  }
-
+  const logo = await fetch('./logo-round.png')
+    .then(async (response) => (response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined))
+    .catch(() => undefined)
+  renderReport(doc, report, formatReportAsText(report), toPdfSafeText, logo)
   const pageCount = doc.getNumberOfPages()
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7)
   doc.setTextColor(148, 163, 184)
   for (let page = 1; page <= pageCount; page++) {
     doc.setPage(page)
+    doc.text(page + ' / ' + pageCount, 194, 291, { align: 'right' })
     doc.text(`${t('app.name')} · ${COPYRIGHT}`, 105, 291, { align: 'center' })
   }
 

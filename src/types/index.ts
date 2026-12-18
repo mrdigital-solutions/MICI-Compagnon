@@ -26,6 +26,8 @@ export const INJECTION_ZONE_OPTIONS: InjectionZonePreference[] = ['all', 'cuisse
 export type InjectionStatus = 'planned' | 'done' | 'shifted'
 
 export interface InjectionRecord {
+  route?: import('../utils/care').Route
+  medicine?: string
   id?: number
   scheduledDate: string // YYYY-MM-DD
   actualDate?: string // YYYY-MM-DD
@@ -203,6 +205,7 @@ export const SUSPECTED_FOOD_PRESETS = [
 ] as const
 
 export interface LabResult {
+ measures?:import("../utils/observations").Measure[]
   id?: number
   date: string // YYYY-MM-DD
   crp?: number // mg/L
@@ -220,6 +223,7 @@ export interface LabResult {
 }
 
 export interface AppSettings {
+  care?: import('../utils/care').Care
   seenHighlights?: string
   profiles?: Profile[]
   id: string // 'default'
@@ -238,6 +242,7 @@ export interface AppSettings {
   onboardingCompleted: boolean
   penStock?: number
   nextDoctorAppointment?: string
+  quickReminders?: boolean
   nextLabDate?: string
   doctorName?: string
   doctorPhone?: string
@@ -249,6 +254,7 @@ export interface AppSettings {
   emergencyNotes?: string
   priorityCardBlob?: Blob
   priorityCardName?: string
+  secondaryCare?: import("../utils/care").Care
   secondaryTreatmentName?: string
   secondaryCycleDays?: number
   secondaryNextDate?: string

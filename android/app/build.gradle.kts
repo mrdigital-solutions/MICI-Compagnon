@@ -20,8 +20,8 @@ android {
         applicationId = "com.mrdigitalsolutions.micicompagnon"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.1.0"
+        versionCode = 6
+        versionName = "1.2.0"
     }
 
     // Interface embarquée : la compilation web « npm run build:android » produit ../dist-android

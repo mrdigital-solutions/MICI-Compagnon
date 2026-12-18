@@ -74,7 +74,10 @@ export function DailyJournalForm(props: DailyJournalFormProps) {
 
 function DailyJournalFormInner({ dateKey, onSaved, onClose, isModal = false }: DailyJournalFormProps) {
   const { t } = useI18n()
-  const ids = useLiveQuery(async () => (await db.settings.get('default'))?.profiles ?? [], [])
+  const journalSettings = useLiveQuery(() => db.settings.get('default'), [])
+  const ids = journalSettings ? (journalSettings.profiles ?? []) : undefined
+  const parent = journalSettings?.care?.role === 'parent'
+  const en = useI18n().language === 'en'
   const modules = modulesFor(ids)
   const [details, setDetails] = useState<Details>({})
   const [previous, setPrevious] = useState<DailyEntry>()
@@ -196,7 +199,11 @@ function DailyJournalFormInner({ dateKey, onSaved, onClose, isModal = false }: D
           details: cleanDetails(details),
           digestiveLogged: modules.digestive || (!!previous && previous.digestiveLogged !== false),
           // Sans profil choisi : non précisé, pour que la journée compte si Crohn est choisi plus tard
-          crohnLogged: ids?.length ? modules.crohn || previous?.crohnLogged === true : previous?.crohnLogged,
+          crohnLogged: parent
+            ? false
+            : ids?.length
+              ? modules.crohn || previous?.crohnLogged === true
+              : previous?.crohnLogged,
           digestivePain,
           jointPain,
           fatigue,
@@ -232,6 +239,17 @@ function DailyJournalFormInner({ dateKey, onSaved, onClose, isModal = false }: D
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {(parent || journalSettings?.care?.role === 'helper') && (
+        <p className="rounded-xl p-3 bg-teal-50 text-teal-900 text-sm">
+          {parent
+            ? en
+              ? 'My child’s journal'
+              : 'Journal de mon enfant'
+            : en
+              ? 'My loved one’s journal'
+              : 'Journal de mon proche'}
+        </p>
+      )}
       {/* Sliders */}
       <div className="space-y-4">
         {[
@@ -454,7 +472,13 @@ function DailyJournalFormInner({ dateKey, onSaved, onClose, isModal = false }: D
           </div>
           <div className="text-left">
             <p className="text-sm font-semibold">{t('journal.fever')}</p>
-            <p className="text-[11px] opacity-80">{t('journal.feverHelp')}</p>
+            <p className="text-[11px] opacity-80">
+              {journalSettings?.care?.route === 'infusion'
+                ? en
+                  ? 'Tell the care team before the infusion'
+                  : 'À signaler au service avant la perfusion'
+                : t('journal.feverHelp')}
+            </p>
           </div>
         </div>
         <div
@@ -670,7 +694,7 @@ function DailyJournalFormInner({ dateKey, onSaved, onClose, isModal = false }: D
         />
       </div>
 
-      {modules.crohn && (
+      {modules.crohn && !parent && (
         <>
           {/* Score de Harvey-Bradshaw estimé */}
           <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60">
@@ -718,6 +742,14 @@ interface DailyJournalSheetProps {
 
 export function DailyJournalSheet({ dateKey, onClose }: DailyJournalSheetProps) {
   const { t } = useI18n()
+  const appointments=useLiveQuery(async()=>{
+    if(!dateKey)return []
+    const settings=await db.settings.get('default')
+    const items=(settings?.appointments??[]).filter(a=>a.date===dateKey).map(a=>({kind:a.kind,details:[a.time,a.label,a.place].filter(Boolean).join(' · ')}))
+    if(settings?.nextDoctorAppointment===dateKey)items.push({kind:'gastro',details:''})
+    if(settings?.nextLabDate===dateKey)items.push({kind:'prise_de_sang',details:''})
+    return items
+  },[dateKey])
   if (!dateKey) return null
 
   return (
@@ -743,6 +775,9 @@ export function DailyJournalSheet({ dateKey, onClose }: DailyJournalSheetProps) 
         </div>
 
         <div className="p-5 overflow-y-auto">
+          {appointments?.map(({kind,details},i)=><div className="mb-3 rounded-xl p-3 text-sm bg-teal-50 dark:bg-teal-950 text-teal-900 dark:text-teal-100" key={i}>
+            <strong>{t(`appt.kind.${kind}`)}</strong>{details&&<p>{details}</p>}
+          </div>)}
           <DailyJournalForm dateKey={dateKey} onClose={onClose} isModal />
         </div>
       </div>

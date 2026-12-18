@@ -9,6 +9,7 @@ import type { InjectionRecord } from '../../types'
 import { addDays, diffDays, formatDate, getTodayKey } from '../../utils/dateUtils'
 
 interface ShiftInjectionModalProps {
+  route?: import('../../utils/care').Route
   injection: InjectionRecord
   cycleDays: number
   onClose: () => void
@@ -28,12 +29,20 @@ const ADVANCE_REASONS = ['Voyage / Déplacement', 'Avis médical', 'Organisation
 const DELAY_PRESETS = [1, 2, 3, 5, 7]
 const ADVANCE_PRESETS = [1, 2, 3, 4, 5]
 
-export function ShiftInjectionModal({
-  injection,
-  cycleDays,
-  onClose,
-}: ShiftInjectionModalProps) {
-  const { t, tn } = useI18n()
+export function ShiftInjectionModal({ route, injection, cycleDays, onClose }: ShiftInjectionModalProps) {
+  const { t, tn, language } = useI18n()
+  const adapt = (text: string) =>
+    route === 'infusion'
+      ? text
+          .replace(/Injection/g, language === 'fr' ? 'Perfusion' : 'Infusion')
+          .replace(/injection/g, language === 'fr' ? 'perfusion' : 'infusion')
+          .replace(/([Ll])['’]perfusion/g, '$1a perfusion')
+      : route === 'oral'
+        ? text
+            .replace(/Injection/g, language === 'fr' ? 'Prise' : 'Dose')
+            .replace(/injection/g, language === 'fr' ? 'prise' : 'dose')
+            .replace(/([Ll])['’]prise/g, '$1a prise')
+        : text
   const today = getTodayKey()
   // Nombre de jours dont on peut avancer au maximum (pas avant aujourd'hui)
   const maxAdvance = Math.max(0, diffDays(today, injection.scheduledDate))
@@ -41,8 +50,7 @@ export function ShiftInjectionModal({
   // Injection en retard : le report ne peut pas tomber avant aujourd'hui
   const overdueDays = Math.max(0, diffDays(injection.scheduledDate, today))
   const minDelay = Math.max(1, overdueDays)
-  const delayPresets =
-    overdueDays > 0 ? [0, 1, 2, 4, 6].map((o) => minDelay + o) : DELAY_PRESETS
+  const delayPresets = overdueDays > 0 ? [0, 1, 2, 4, 6].map((o) => minDelay + o) : DELAY_PRESETS
   const defaultDelay = overdueDays > 0 ? minDelay : 3
 
   const [direction, setDirection] = useState<'later' | 'earlier'>('later')
@@ -55,9 +63,7 @@ export function ShiftInjectionModal({
   const shiftDays = isEarlier ? -days : days
   const newDate = addDays(injection.scheduledDate, shiftDays)
   const nextCycleDate = addDays(newDate, cycleDays)
-  const presets = isEarlier
-    ? ADVANCE_PRESETS.filter((d) => d <= maxAdvance)
-    : delayPresets
+  const presets = isEarlier ? ADVANCE_PRESETS.filter((d) => d <= maxAdvance) : delayPresets
   const reasonPresets = isEarlier ? ADVANCE_REASONS : DELAY_REASONS
   const tooEarly = isEarlier ? days > maxAdvance : days < minDelay
   const invalid = days <= 0 || tooEarly
@@ -104,7 +110,7 @@ export function ShiftInjectionModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {t('shift.title')}
+                {adapt(t('shift.title'))}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t('shift.planned', {
@@ -151,7 +157,7 @@ export function ShiftInjectionModal({
           </div>
           {!canAdvance && (
             <p className="-mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-              {t('shift.cannotAdvance')}
+              {adapt(t('shift.cannotAdvance'))}
             </p>
           )}
 
@@ -176,9 +182,7 @@ export function ShiftInjectionModal({
               ))}
             </div>
             <div className="mt-2.5 flex items-center gap-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {t('shift.otherDuration')}
-              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{t('shift.otherDuration')}</span>
               <input
                 type="number"
                 min={isEarlier ? 1 : minDelay}
@@ -187,20 +191,16 @@ export function ShiftInjectionModal({
                 onChange={(e) => setDays(Math.abs(Number(e.target.value)))}
                 className="w-24 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
               />
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {tn('shift.days', days)}
-              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{tn('shift.days', days)}</span>
             </div>
             {tooEarly && (
               <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">
-                {isEarlier
-                  ? tn('shift.tooEarly', maxAdvance)
-                  : tn('shift.inPast', minDelay)}
+                {isEarlier ? tn('shift.tooEarly', maxAdvance) : tn('shift.inPast', minDelay)}
               </p>
             )}
             {!isEarlier && overdueDays > 0 && !tooEarly && (
               <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                {tn('shift.overdue', overdueDays, { min: minDelay })}
+                {adapt(tn('shift.overdue', overdueDays, { min: minDelay }))}
               </p>
             )}
           </div>
@@ -235,15 +235,12 @@ export function ShiftInjectionModal({
           </div>
 
           <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs space-y-1">
-            <p className="font-semibold text-amber-800 dark:text-amber-300">
-              {t('shift.recalc')}
-            </p>
+            <p className="font-semibold text-amber-800 dark:text-amber-300">{t('shift.recalc')}</p>
             <p className="text-slate-700 dark:text-slate-300">
-              {t('shift.newDate')}{' '}
-              <strong className="capitalize">{formatDate(newDate)}</strong>
+              {t('shift.newDate')} <strong className="capitalize">{formatDate(newDate)}</strong>
             </p>
             <p className="text-slate-600 dark:text-slate-400">
-              {tn('shift.following', cycleDays)}{' '}
+              {adapt(tn('shift.following', cycleDays))}{' '}
               <span className="capitalize">{formatDate(nextCycleDate)}</span>
             </p>
           </div>
@@ -263,11 +260,7 @@ export function ShiftInjectionModal({
               disabled={saving || invalid}
               className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
             >
-              {saving
-                ? t('common.saving')
-                : isEarlier
-                  ? t('shift.confirmEarlier')
-                  : t('shift.confirmLater')}
+              {saving ? t('common.saving') : isEarlier ? t('shift.confirmEarlier') : t('shift.confirmLater')}
             </button>
           </div>
         </form>

@@ -69,7 +69,7 @@ describe('buildMedicalReport', () => {
     expect(report.isOral).toBe(false)
   })
 
-  it('applique les normes féminines dans le rapport', () => {
+  it('ne déduit aucune référence du sexe sur un bilan ancien', () => {
     const report = buildMedicalReport({
       startDate: '2026-11-01',
       endDate: '2026-11-30',
@@ -78,8 +78,8 @@ describe('buildMedicalReport', () => {
       dailyEntries: [],
       labResults: [{ date: '2026-11-10', erythrocytes: 4.1, createdAt: '' }],
     })
-    expect(report.labComparisons[0].outOfRange).toBe(false)
-    expect(formatReportAsText(report)).toContain('réf. 3,80 – 5,10')
+    expect(report.readings[0][0].ref).toBe('')
+    expect(formatReportAsText(report)).toContain('[Sans réf.]')
   })
 
   it('parle de « prises » pour un traitement oral', () => {

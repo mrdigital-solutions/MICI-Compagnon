@@ -1,7 +1,7 @@
 import { formatNumber, t, type TranslationKey } from '../i18n'
 import type { AppSettings, DailyEntry, InjectionRecord } from '../types'
 import { addDays, diffDays } from './dateUtils'
-import { isOralTreatment } from './treatment'
+import { routeOf } from './care'
 import { VACCINE_PRESETS, getVaccineStatus } from './vaccines'
 
 /** Illustration : une photo de /public/tips, ou une icône quand aucune photo ne correspond. */
@@ -87,10 +87,15 @@ export interface TipContext {
  * Conseils choisis selon la situation (injection proche, symptômes récents, vaccins…).
  * Ils passent avant les conseils généraux. Ordre = priorité.
  */
-export function getPersonalTips({ today, settings, injections = [], dailyEntries = [] }: TipContext): WellnessTip[] {
+export function getPersonalTips({
+  today,
+  settings,
+  injections = [],
+  dailyEntries = [],
+}: TipContext): WellnessTip[] {
   const tips: WellnessTip[] = []
   if (!settings) return tips
-  const oral = isOralTreatment(settings.treatmentName)
+  const oral = routeOf(settings) !== 'injection'
   const yesterday = addDays(today, -1)
   const recent = dailyEntries.filter((e) => e.date === today || e.date === yesterday)
 
@@ -100,7 +105,12 @@ export function getPersonalTips({ today, settings, injections = [], dailyEntries
   const daysToInjection = nextInjection ? diffDays(today, nextInjection.scheduledDate) : undefined
 
   // 1. Fièvre récente avec injection proche
-  if (recent.some((e) => e.feverOrInfection) && daysToInjection !== undefined && daysToInjection <= 3 && !oral) {
+  if (
+    recent.some((e) => e.feverOrInfection) &&
+    daysToInjection !== undefined &&
+    daysToInjection <= 3 &&
+    !oral
+  ) {
     tips.push({
       id: 'p-fievre',
       category: t('tip.p-fievre.category'),
@@ -127,9 +137,7 @@ export function getPersonalTips({ today, settings, injections = [], dailyEntries
   if (!oral && (daysToInjection === 0 || daysToInjection === 1)) {
     tips.push({
       id: 'p-stylo',
-      category: t(
-        daysToInjection === 0 ? 'tip.p-stylo.category.today' : 'tip.p-stylo.category.tomorrow',
-      ),
+      category: t(daysToInjection === 0 ? 'tip.p-stylo.category.today' : 'tip.p-stylo.category.tomorrow'),
       text: t('tip.p-stylo.text'),
       visual: img('biotherapie'),
       tone: 'teal',
@@ -211,9 +219,7 @@ export function getPersonalTips({ today, settings, injections = [], dailyEntries
     tips.push({
       id: 'p-stock',
       category: t('tip.p-stock.category'),
-      text: t(
-        settings.penStock === 0 ? 'tip.p-stock.text.empty' : 'tip.p-stock.text.last',
-      ),
+      text: t(settings.penStock === 0 ? 'tip.p-stock.text.empty' : 'tip.p-stock.text.last'),
       visual: img('biotherapie'),
       tone: 'amber',
       personal: true,
@@ -228,11 +234,7 @@ export function getPersonalTips({ today, settings, injections = [], dailyEntries
         id: 'p-rdv',
         category: t('tip.p-rdv.category'),
         text: t(
-          d === 0
-            ? 'tip.p-rdv.text.today'
-            : d === 1
-              ? 'tip.p-rdv.text.tomorrow'
-              : 'tip.p-rdv.text.days',
+          d === 0 ? 'tip.p-rdv.text.today' : d === 1 ? 'tip.p-rdv.text.tomorrow' : 'tip.p-rdv.text.days',
           { days: d },
         ),
         visual: icon('calendar'),
@@ -283,7 +285,14 @@ export function buildTipSequence(context: TipContext): WellnessTip[] {
     category: t(`tip.${tip.id}.category` as TranslationKey),
     text: t(`tip.${tip.id}.text` as TranslationKey),
   }))
-  return [...personal, ...general]
+  return [...personal, ...general].filter(
+    (tip) =>
+      !context.settings ||
+      routeOf(context.settings) === 'injection' ||
+      !['stylo-frigo', 'rotation-sites', 'stylo-hors-frigo', 'voyage-isotherme', 'fievre-injection'].includes(
+        tip.id,
+      ),
+  )
 }
 
 export const TIP_TONE_CLASSES: Record<TipTone, { badge: string; tile: string }> = {

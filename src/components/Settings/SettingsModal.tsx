@@ -1,3 +1,5 @@
+import { RoleField, RouteField, InfusionFields } from '../Treatment/CareFields'
+import { readCare } from '../../utils/care'
 import { HealthProfile } from '../HealthProfile'
 import { profileLabel, cleanProfiles } from '../../utils/profile'
 import {
@@ -25,7 +27,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { APP_VERSION, COPYRIGHT, DONATION_URL } from '../../config/support'
+import { APP_VERSION, COPYRIGHT, DONATION_URL, TREATMENT_PRESETS } from '../../config/support'
 import { saveBlob } from '../../utils/native'
 import { webPremiumEnabled } from '../../utils/webPremium'
 import { donationsAllowed, isPlayApp, PRIVACY_URL, webDevice } from '../../utils/platform'
@@ -36,6 +38,7 @@ import {
   applyInjectionZonesToPlanned,
   applyPensPerDoseToPlanned,
   applyTreatmentToPlanned,
+  initializeInjectionSchedule,
   db,
   exportAllDataToJson,
   parseBackupJson,
@@ -54,7 +57,7 @@ import {
 import { trackEvent } from '../../utils/analytics'
 import { installUpdate, startUpdate, useAppUpdate } from '../../utils/appUpdate'
 import { formatDate, getTodayKey, toDateKey } from '../../utils/dateUtils'
-import { isOralTreatment, isPresetTreatment } from '../../utils/treatment'
+import { isPresetTreatment } from '../../utils/treatment'
 import {
   getNotificationPermission,
   isNotificationSupported,
@@ -117,18 +120,34 @@ function SettingsGroup({
 }
 interface SettingsModalProps {
   settings: AppSettings
+  onAppointments:()=>void
   onClose: () => void
 }
 
-export function SettingsModal({ settings, onClose }: SettingsModalProps) {
+export function SettingsModal({ settings,onAppointments, onClose }: SettingsModalProps) {
   const premium = usePremium()
   const trialDays = useTrialDaysLeft()
   const { language, t, tn } = useI18n()
+  const [newDate, setNewDate] = useState('')
+  const [care, setCare] = useState(() => readCare(settings.care, settings.treatmentName))
+  const iv = care.route === 'infusion'
+  const pen = care.route === 'injection'
   const [ids, setIds] = useState(() => cleanProfiles(settings.profiles))
   const [treatmentName, setTreatmentName] = useState(settings.treatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(() => !isPresetTreatment(settings.treatmentName))
   const [cycleDays, setCycleDays] = useState(settings.cycleDays)
   const [secondaryTreatmentName, setSecondaryTreatmentName] = useState(settings.secondaryTreatmentName ?? '')
+  const [secondaryCare, setSecondaryCare] = useState(() =>
+    settings.secondaryTreatmentName
+      ? readCare(
+          settings.secondaryCare ??
+            (TREATMENT_PRESETS.some((p) => p.isInfusion && p.name === settings.secondaryTreatmentName)
+              ? { route: 'infusion' }
+              : undefined),
+          settings.secondaryTreatmentName,
+        )
+      : undefined,
+  )
   const [secondaryIsCustom, setSecondaryIsCustom] = useState(
     () =>
       Boolean(settings.secondaryTreatmentName) && !isPresetTreatment(settings.secondaryTreatmentName ?? ''),
@@ -136,8 +155,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   const [secondaryCycleDays, setSecondaryCycleDays] = useState(settings.secondaryCycleDays ?? 7)
   const [secondaryNextDate, setSecondaryNextDate] = useState(settings.secondaryNextDate ?? '')
   const [penStock, setPenStock] = useState(settings.penStock ?? 2)
-  const [nextDoctorAppointment, setNextDoctorAppointment] = useState(settings.nextDoctorAppointment ?? '')
-  const [nextLabDate, setNextLabDate] = useState(settings.nextLabDate ?? '')
+
   const [reminderDayBefore, setReminderDayBefore] = useState(settings.reminderDayBefore)
   const [reminderSameDay, setReminderSameDay] = useState(settings.reminderSameDay)
   const [reminderHour, setReminderHour] = useState(settings.reminderHour || '09:00')
@@ -184,13 +202,51 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
   }
 
   async function saveSettings() {
-    const nextTreatment = treatmentName.trim() || settings.treatmentName
-    if (cycleDays !== settings.cycleDays) {
-      await withSaveTimeout(() => updateCycleDaysAndRecalculate(cycleDays))
-    }
-    if (nextTreatment !== settings.treatmentName) {
-      // Met à jour la dose et la rotation des sites des prises encore prévues
-      await withSaveTimeout(() => applyTreatmentToPlanned(nextTreatment))
+    if (
+      secondaryCare &&
+      (!secondaryTreatmentName.trim() ||
+        !secondaryNextDate ||
+        !Number.isInteger(secondaryCycleDays) ||
+        secondaryCycleDays < 1 ||
+        secondaryCycleDays > 120)
+    )
+      throw new Error(
+        l(
+          'Complétez le deuxième traitement, sa date et son intervalle (1 à 120 jours).',
+          'Complete the second treatment, date and interval (1–120 days).',
+        ),
+      )
+    const nextTreatment = treatmentName.trim()
+    if (!nextTreatment || !Number.isInteger(cycleDays) || cycleDays < 1 || cycleDays > 120)
+      throw new Error(
+        l(
+          'Choisissez le traitement et un cycle entre 1 et 120 jours.',
+          'Select a treatment and a 1–120 day interval.',
+        ),
+      )
+    const updated = readCare(care, nextTreatment)
+    if (care.route !== readCare(settings.care, settings.treatmentName).route && !newDate)
+      throw new Error(
+        l('Indiquez la prochaine date dans Mes traitements.', 'Set the next date under Treatments.'),
+      )
+    if (newDate) {
+      await withSaveTimeout(() =>
+        initializeInjectionSchedule({
+          care: updated,
+          treatmentName: nextTreatment,
+          cycleDays,
+          nextInjectionDate: newDate,
+        }),
+      )
+      setNewDate('')
+    } else {
+      if (cycleDays !== settings.cycleDays) {
+        await withSaveTimeout(() => updateCycleDaysAndRecalculate(cycleDays))
+      }
+      if (nextTreatment !== settings.treatmentName) {
+        // Met à jour la dose et la rotation des sites des prises encore prévues
+        await withSaveTimeout(() => applyTreatmentToPlanned(nextTreatment, updated))
+      }
     }
     if (injectionZones !== (settings.injectionZones ?? 'all')) {
       // Recalcule les zones des prises prévues pour respecter le nouveau choix
@@ -203,7 +259,9 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
     await withSaveTimeout(() =>
       db.settings.update('default', {
         profiles: ids,
+        care: updated,
         treatmentName: nextTreatment,
+        secondaryCare,
         secondaryTreatmentName: secondaryTreatmentName.trim() || undefined,
         secondaryCycleDays: secondaryTreatmentName.trim() ? secondaryCycleDays : undefined,
         secondaryNextDate:
@@ -213,8 +271,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
               ? getTodayKey()
               : undefined,
         penStock,
-        nextDoctorAppointment: nextDoctorAppointment || undefined,
-        nextLabDate: nextLabDate || undefined,
+
         reminderDayBefore,
         reminderSameDay,
         reminderHour,
@@ -325,9 +382,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
         <div className="min-h-0 p-3 sm:p-4 overflow-y-auto overscroll-contain space-y-2.5 bg-[#f1f8f6] dark:bg-slate-950 text-slate-800 dark:text-slate-100 [scroll-padding-top:12px]">
           {showReschedule ? (
             <SetupScheduleModal
+              initialCare={settings.care}
               initialTreatmentName={settings.treatmentName}
               initialCycleDays={settings.cycleDays}
-              onDone={() => setShowReschedule(false)}
+              onDone={onClose}
               onCancel={() => setShowReschedule(false)}
             />
           ) : (
@@ -338,10 +396,11 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 tone="bg-teal-100 text-teal-800"
                 title={l('Mon profil santé', 'Health profile')}
                 hint={
-                  ids.map((k) => profileLabel(k,en)).join(' · ') ||
+                  ids.map((k) => profileLabel(k, en)).join(' · ') ||
                   l('Personnaliser mon journal', 'Personalise my journal')
                 }
               >
+                <RoleField care={care} change={setCare} />
                 <HealthProfile ids={ids} change={setIds} inline />
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
@@ -367,6 +426,37 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 title={l('Mes traitements', 'Treatments')}
                 hint={treatmentName + ' · ' + cycleDays + l(' j', ' d')}
               >
+                {(iv || care.route !== readCare(settings.care, settings.treatmentName).route) && (
+                  <label className="block text-xs font-semibold">
+                    {iv ? l('Prochaine perfusion', 'Next infusion') : l('Prochaine prise', 'Next dose')}
+                    <input
+                      type="date"
+                      aria-label={
+                        iv ? l('Prochaine perfusion', 'Next infusion') : l('Prochaine prise', 'Next dose')
+                      }
+                      className="block w-full p-2 rounded-xl bg-slate-100 dark:bg-slate-800"
+                      value={newDate}
+                      onChange={(e) => setNewDate(e.target.value)}
+                    />
+                    <small>
+                      {l(
+                        'Une nouvelle date remplace les dates prévues. L’historique est conservé.',
+                        'A new date replaces planned dates. Past records stay intact.',
+                      )}
+                    </small>
+                  </label>
+                )}
+                <RouteField
+                  care={care}
+                  select={(route) => {
+                    if (route === care.route) return
+                    setNewDate('')
+                    setCare({ ...care, route })
+                    setTreatmentName('')
+                    setTreatmentIsCustom(false)
+                    setCycleDays(0)
+                  }}
+                />
                 <div>
                   <label
                     htmlFor="settings-treatment"
@@ -375,33 +465,21 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     {t('treatment.main')}
                   </label>
                   <TreatmentSelect
+                    route={care.route}
                     id="settings-treatment"
                     value={treatmentName}
                     isCustom={treatmentIsCustom}
                     onChange={({ name, isCustom, preset }) => {
                       setTreatmentName(name)
                       setTreatmentIsCustom(isCustom)
-                      if (preset) setCycleDays(preset.cycleDays)
+                      if (preset && !iv) setCycleDays(preset.cycleDays)
                     }}
                   />
                 </div>
 
-                <SecondaryTreatmentFields
-                  id="settings-secondary-treatment"
-                  value={{
-                    name: secondaryTreatmentName,
-                    isCustom: secondaryIsCustom,
-                    cycleDays: secondaryCycleDays,
-                    nextDate: secondaryNextDate,
-                  }}
-                  onChange={(v) => {
-                    setSecondaryTreatmentName(v.name)
-                    setSecondaryIsCustom(v.isCustom)
-                    setSecondaryCycleDays(v.cycleDays)
-                    setSecondaryNextDate(v.nextDate)
-                  }}
-                />
-
+                {iv && (
+                  <InfusionFields care={care} change={setCare} days={cycleDays} setDays={setCycleDays} />
+                )}
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                     {t('treatment.mainCycle')}
@@ -411,12 +489,13 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                       type="number"
                       min={1}
                       max={120}
-                      value={cycleDays}
+                      value={cycleDays || ''}
                       onChange={(e) => setCycleDays(Number(e.target.value))}
                       className="w-24 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
+                      disabled={care.route !== readCare(settings.care, settings.treatmentName).route}
                       onClick={() => setShowReschedule(true)}
                       className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                     >
@@ -425,7 +504,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     </button>
                   </div>
                 </div>
-                {!isOralTreatment(treatmentName) && (
+                {pen && (
                   <div>
                     <label
                       htmlFor="settings-injection-zones"
@@ -450,7 +529,7 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     </p>
                   </div>
                 )}
-                {!isOralTreatment(treatmentName) && (
+                {pen && (
                   <div>
                     <label
                       htmlFor="settings-pens-per-dose"
@@ -472,18 +551,35 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     </p>
                   </div>
                 )}
+                <SecondaryTreatmentFields
+                  id="settings-secondary-treatment"
+                  value={{
+                    care: secondaryCare,
+                    name: secondaryTreatmentName,
+                    isCustom: secondaryIsCustom,
+                    cycleDays: secondaryCycleDays,
+                    nextDate: secondaryNextDate,
+                  }}
+                  onChange={(v) => {
+                    setSecondaryCare(v.care)
+                    setSecondaryTreatmentName(v.name)
+                    setSecondaryIsCustom(v.isCustom)
+                    setSecondaryCycleDays(v.cycleDays)
+                    setSecondaryNextDate(v.nextDate)
+                  }}
+                />
               </SettingsGroup>
               <SettingsGroup
                 icon={CalendarDays}
                 tone="bg-orange-100 text-orange-800"
                 title={
-                  isOralTreatment(treatmentName)
+                  !pen
                     ? l('Rendez-vous', 'Appointments')
                     : l('Stock et rendez-vous', 'Stock and appointments')
                 }
-                hint={l('Consultation et prise de sang', 'Visit and blood test')}
+                hint={l('Accès au calendrier', 'Open calendar')}
               >
-                {!isOralTreatment(treatmentName) && (
+                {pen && (
                   <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
                     <span>{t('settings.pens')}</span>
                     <input
@@ -496,27 +592,8 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                     />
                   </label>
                 )}
-                <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                  <span className="min-w-0 leading-snug">{t('settings.nextGastro')}</span>
-                  <input
-                    type="date"
-                    value={nextDoctorAppointment}
-                    onChange={(e) => setNextDoctorAppointment(e.target.value)}
-                    className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
-                  />
-                </label>
-                <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-sm">
-                  <span className="min-w-0 leading-snug">{t('settings.nextBloodTest')}</span>
-                  <input
-                    type="date"
-                    value={nextLabDate}
-                    onChange={(e) => setNextLabDate(e.target.value)}
-                    className="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold"
-                  />
-                </label>
-                <p className="px-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                  {t('settings.moreAppointments')}
-                </p>
+<button type="button" className="w-full p-3 text-sm font-bold rounded-xl bg-teal-50 text-teal-800" onClick={onAppointments}>{l('Gérer les rendez-vous dans le calendrier','Manage appointments in Calendar')} →</button>
+<p className="text-xs">{l('Enregistrez vos changements avant de quitter les paramètres.','Save changes before leaving settings.')}</p>
               </SettingsGroup>
               <SettingsGroup
                 icon={Bell}
@@ -524,9 +601,10 @@ export function SettingsModal({ settings, onClose }: SettingsModalProps) {
                 title={t('settings.reminders')}
                 hint={
                   [
-                    reminderDayBefore ? l('La veille','Day before') : '',
-                    reminderSameDay ? l('Jour J','Same day') : '',
-                    reminderDayBefore || reminderSameDay ? reminderHour : '',
+                    iv && care.week ? l('J-7', '7 days before') : '',
+                    reminderDayBefore ? l('La veille', 'Day before') : '',
+                    reminderSameDay ? l('Jour J', 'Same day') : '',
+                    reminderDayBefore || reminderSameDay || (iv && care.week) ? reminderHour : '',
                   ]
                     .filter(Boolean)
                     .join(' · ') || l('Désactivés', 'Off')

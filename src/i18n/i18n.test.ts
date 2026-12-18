@@ -275,7 +275,7 @@ describe('textes construits hors des écrans', () => {
     expect(text).toContain('virus/cold 2 d, antibiotics 2 d')
     expect(text).toContain('Coffee (2x)')
     expect(text).toContain('End of dose (2x)')
-    expect(text).toContain('12.5 mg/L (ref. < 5.0) [Out of range] (previous: 4.2 on')
+    expect(text).toContain('12.5 mg/L [No range] · Previous 4.2 (')
     expect(text).toContain('Influenza (flu): last on')
     expect(text).toContain('[Weight loss >= 5%]')
     // Aucun mot accentué ni terme français oublié, et tout est imprimable dans le PDF
@@ -289,7 +289,7 @@ describe('textes construits hors des écrans', () => {
     expect(text).toContain('décalée de +3 j (Oubli)')
     expect(text).toContain('2 j Virus/Rhume, 2 j Antibiotiques')
     expect(text).toContain('Café (2x)')
-    expect(text).toContain('12,5 mg/L (réf. < 5,0) [Hors norme] (précédent : 4,2 le 5 oct.)')
+    expect(text).toContain('12,5 mg/L [Sans réf.] · Précédent 4,2 (5 octobre')
     expect(text).toContain('Grippe : dernier le 10 oct. — Fait cette saison')
   })
 

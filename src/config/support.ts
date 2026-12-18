@@ -12,9 +12,11 @@ export interface TreatmentPreset {
   cycleDays: number
   /** Traitement par voie orale (pas de site d'injection ni de stock de stylos) */
   isOral?: boolean
+  /** Perfusion intraveineuse à l'hôpital */
+  isInfusion?: boolean
 }
 
-export const APP_VERSION = '1.1.0'
+export const APP_VERSION = '1.2.0'
 
 /** Contact de l'éditeur (donateurs, questions) */
 export const CONTACT_EMAIL = 'contact@mrdigitalsolutions.fr'
@@ -28,7 +30,8 @@ export const TREATMENT_PRESETS: TreatmentPreset[] = [
   { name: 'Stelara 90 mg', cycleDays: 56 },
   { name: 'Skyrizi 360 mg', cycleDays: 56 },
   { name: 'Entyvio 108 mg', cycleDays: 14 },
-  { name: 'Remicade / Infliximab', cycleDays: 56 },
+  { name: 'Remicade / Infliximab', cycleDays: 56, isInfusion: true },
+  { name: 'Entyvio 300 mg (perfusion)', cycleDays: 56, isInfusion: true },
   { name: 'Méthotrexate 15 mg', cycleDays: 7 },
   { name: 'Imurel / Azathioprine', cycleDays: 1, isOral: true },
   { name: 'Rinvoq (comprimé)', cycleDays: 1, isOral: true },

@@ -30,17 +30,18 @@ export async function extractTextFromPdf(file: File): Promise<string> {
   })
 
   const pdf = await withTimeout(loadingTask.promise, 10000, 'Chargement PDF')
-  const maxPages = Math.min(pdf.numPages, 8)
+  const maxPages = pdf.numPages
   const pagesText: string[] = []
 
   for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
     const page = await pdf.getPage(pageNum)
     const content = await withTimeout(page.getTextContent(), 5000, `Page ${pageNum}`)
     const strings = content.items
-      .map((item) => ('str' in item ? item.str : ''))
+      .map((item) => ('str' in item ? item.str + (item.hasEOL?'\n':'') : ''))
       .filter(Boolean)
     pagesText.push(strings.join(' '))
   }
 
+  await loadingTask.destroy()
   return pagesText.join('\n')
 }

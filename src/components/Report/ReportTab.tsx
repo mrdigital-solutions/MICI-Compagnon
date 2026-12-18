@@ -1,3 +1,5 @@
+import { Overview } from '../Labs/Overview'
+
 import type { Focus } from '../../utils/profile'
 import {
   Activity,
@@ -54,6 +56,7 @@ export function ReportTab() {
   const [copied, setCopied] = useState(false)
   const [includeQuestions, setIncludeQuestions] = useState(true)
   const [includeNotes, setIncludeNotes] = useState(false)
+  const [includeName, setIncludeName] = useState(false)
   const [focus, setFocus] = useState<Focus>('all')
   const premium = usePremium()
 
@@ -93,6 +96,7 @@ export function ReportTab() {
       labResults: labResults ?? [],
       focus,
       includeQuestions,
+      includeName,
       includeNotes,
     })
   }, [
@@ -103,6 +107,7 @@ export function ReportTab() {
     dailyEntries,
     labResults,
     includeQuestions,
+    includeName,
     includeNotes,
     language,
     focus,
@@ -234,6 +239,15 @@ export function ReportTab() {
         <div className="flex flex-wrap gap-2 pt-1">
           {[
             { label: t('report.includeQuestions'), checked: includeQuestions, set: setIncludeQuestions },
+            ...(settings?.patientName
+              ? [
+                  {
+                    label: language === 'fr' ? 'Inclure mon nom' : 'Include my name',
+                    checked: includeName,
+                    set: setIncludeName,
+                  },
+                ]
+              : []),
             { label: t('report.includeNotes'), checked: includeNotes, set: setIncludeNotes },
           ].map((opt) => (
             <label
@@ -278,7 +292,15 @@ export function ReportTab() {
           <div className="grid grid-cols-2 gap-2.5">
             <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/40">
               <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                {report.isOral ? t('report.done.oral') : t('report.done.injection')}
+                {report.mixedRoutes
+                  ? language === 'fr'
+                    ? 'Administrations enregistrées'
+                    : 'Recorded administrations'
+                  : report.isInfusion
+                    ? t('report.done.infusion')
+                    : report.isOral
+                      ? t('report.done.oral')
+                      : t('report.done.injection')}
               </p>
               <p className="text-2xl font-extrabold text-emerald-900 dark:text-emerald-100 mt-0.5">
                 {report.doneInjections.length}
@@ -305,11 +327,15 @@ export function ReportTab() {
                     {formatShortDate(inj.actualDate ?? inj.scheduledDate)}
                   </span>
                   <span className="text-slate-500 dark:text-slate-400">
-                    {inj.site
-                      ? getSiteLabel(inj.site, Boolean(inj.site2))
-                      : inj.doseMg > 0
-                        ? `${formatNumber(inj.doseMg)} mg`
-                        : ''}
+                    {inj.route === 'infusion'
+                      ? language === 'fr'
+                        ? 'Perfusion'
+                        : 'Infusion'
+                      : inj.site
+                        ? getSiteLabel(inj.site, Boolean(inj.site2))
+                        : inj.doseMg > 0
+                          ? `${formatNumber(inj.doseMg)} mg`
+                          : ''}
                   </span>
                 </li>
               ))}
@@ -340,170 +366,178 @@ export function ReportTab() {
         </section>
 
         {/* 2. Symptômes & Pics */}
-        <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {tn('report.symptoms', report.totalLoggedDays)}
-              </h3>
+        {!report.totalLoggedDays ? (
+          <p className="p-5 rounded-3xl bg-white dark:bg-slate-900">
+            {language === 'fr'
+              ? 'Aucune saisie dans le journal sur cette période.'
+              : 'No entries for this period.'}
+          </p>
+        ) : (
+          <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {tn('report.symptoms', report.totalLoggedDays)}
+                </h3>
+              </div>
+              {report.feverDays > 0 && (
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                  {t('report.feverDays', { count: report.feverDays })}
+                </span>
+              )}
             </div>
-            {report.feverDays > 0 && (
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                {t('report.feverDays', { count: report.feverDays })}
-              </span>
-            )}
-          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-            {report.digestive && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              {report.digestive && (
+                <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                  <p className="text-[11px] text-slate-500">{t('report.digestive')}</p>
+                  <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                    {t('report.days', { count: report.digestiveDays })}
+                  </p>
+                  <p className="text-[10px] text-slate-400">
+                    {t('report.avg', { value: formatNumber(report.avgDigestive) })}
+                  </p>
+                </div>
+              )}
               <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-                <p className="text-[11px] text-slate-500">{t('report.digestive')}</p>
+                <p className="text-[11px] text-slate-500">{t('report.joint')}</p>
                 <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-                  {t('report.days', { count: report.digestiveDays })}
+                  {t('report.days', { count: report.jointDays })}
                 </p>
                 <p className="text-[10px] text-slate-400">
-                  {t('report.avg', { value: formatNumber(report.avgDigestive) })}
+                  {t('report.avg', { value: formatNumber(report.avgJoint) })}
                 </p>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                <p className="text-[11px] text-slate-500">{t('report.fatigue')}</p>
+                <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {t('report.days', { count: report.fatigueDays })}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  {t('report.avg', { value: formatNumber(report.avgFatigue) })}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
+                <p className="text-[11px] text-slate-500">{t('report.migraines')}</p>
+                <p className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {t('report.days', { count: report.migraineDays })}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  {t('report.avg', { value: formatNumber(report.avgMigraine) })}
+                </p>
+              </div>
+            </div>
+
+            {(report.virusDays > 0 || report.antibioticDays > 0) && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {report.virusDays > 0 && (
+                  <span className="px-2.5 py-1 rounded-full font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                    🦠 {t('report.virusDays', { count: report.virusDays })}
+                  </span>
+                )}
+                {report.antibioticDays > 0 && (
+                  <span className="px-2.5 py-1 rounded-full font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                    💊 {t('report.antibioticDays', { count: report.antibioticDays })}
+                  </span>
+                )}
               </div>
             )}
-            <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-              <p className="text-[11px] text-slate-500">{t('report.joint')}</p>
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {t('report.days', { count: report.jointDays })}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                {t('report.avg', { value: formatNumber(report.avgJoint) })}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-              <p className="text-[11px] text-slate-500">{t('report.fatigue')}</p>
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {t('report.days', { count: report.fatigueDays })}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                {t('report.avg', { value: formatNumber(report.avgFatigue) })}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60">
-              <p className="text-[11px] text-slate-500">{t('report.migraines')}</p>
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {t('report.days', { count: report.migraineDays })}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                {t('report.avg', { value: formatNumber(report.avgMigraine) })}
-              </p>
-            </div>
-          </div>
 
-          {(report.virusDays > 0 || report.antibioticDays > 0) && (
-            <div className="flex flex-wrap gap-2 text-xs">
-              {report.virusDays > 0 && (
-                <span className="px-2.5 py-1 rounded-full font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                  🦠 {t('report.virusDays', { count: report.virusDays })}
-                </span>
-              )}
-              {report.antibioticDays > 0 && (
-                <span className="px-2.5 py-1 rounded-full font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300">
-                  💊 {t('report.antibioticDays', { count: report.antibioticDays })}
-                </span>
-              )}
-            </div>
-          )}
-
-          {report.hasTransit && (
-            <div className="grid grid-cols-4 gap-2 text-center p-2.5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/50 border border-amber-100 dark:border-slate-700/60">
-              <div>
-                <p className="text-[10px] text-slate-500">{t('report.stoolsPerDay')}</p>
-                <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  {formatNumber(report.avgStoolCount)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-500">{t('report.liquid')}</p>
-                <p className="text-sm font-extrabold text-amber-700 dark:text-amber-300">
-                  {t('report.days', { count: report.liquidStoolDays })}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-500">{t('report.nocturnal')}</p>
-                <p className="text-sm font-extrabold text-slate-800 dark:text-slate-200">
-                  {t('report.days', { count: report.nocturnalStoolDays })}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-500">{t('report.blood')}</p>
-                <p
-                  className={`text-sm font-extrabold ${
-                    report.bloodStoolDays > 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-800 dark:text-slate-200'
-                  }`}
-                >
-                  {t('report.days', { count: report.bloodStoolDays })}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {report.peakDays.length > 0 && (
-            <div className="space-y-1.5 pt-1">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                {t('report.peaks', { count: report.peakDays.length })}
-              </p>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {report.peakDays.map((p) => (
-                  <div
-                    key={p.date}
-                    className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 text-slate-800 dark:text-slate-200"
+            {report.hasTransit && (
+              <div className="grid grid-cols-4 gap-2 text-center p-2.5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/50 border border-amber-100 dark:border-slate-700/60">
+                <div>
+                  <p className="text-[10px] text-slate-500">{t('report.stoolsPerDay')}</p>
+                  <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {formatNumber(report.avgStoolCount)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">{t('report.liquid')}</p>
+                  <p className="text-sm font-extrabold text-amber-700 dark:text-amber-300">
+                    {t('report.days', { count: report.liquidStoolDays })}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">{t('report.nocturnal')}</p>
+                  <p className="text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                    {t('report.days', { count: report.nocturnalStoolDays })}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">{t('report.blood')}</p>
+                  <p
+                    className={`text-sm font-extrabold ${
+                      report.bloodStoolDays > 0
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-slate-800 dark:text-slate-200'
+                    }`}
                   >
-                    <div>
-                      <span className="font-bold">{formatShortDate(p.date)}</span>
-                      <span className="text-slate-500 dark:text-slate-400"> · {p.details.join(', ')}</span>
+                    {t('report.days', { count: report.bloodStoolDays })}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {report.peakDays.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  {t('report.peaks', { count: report.peakDays.length })}
+                </p>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {report.peakDays.map((p) => (
+                    <div
+                      key={p.date}
+                      className="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 text-slate-800 dark:text-slate-200"
+                    >
+                      <div>
+                        <span className="font-bold">{formatShortDate(p.date)}</span>
+                        <span className="text-slate-500 dark:text-slate-400"> · {p.details.join(', ')}</span>
+                      </div>
+                      {p.isEndOfCycle && (
+                        <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                          {t('report.endOfCycle')}
+                        </span>
+                      )}
                     </div>
-                    {p.isEndOfCycle && (
-                      <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                        {t('report.endOfCycle')}
-                      </span>
-                    )}
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {report.topSuspectedFoods.length > 0 && (
-            <div className="space-y-1 pt-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                {t('report.suspectedFoods')}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {report.topSuspectedFoods.map((f) => (
+            {report.topSuspectedFoods.length > 0 && (
+              <div className="space-y-1 pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  {t('report.suspectedFoods')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {report.topSuspectedFoods.map((f) => (
+                    <span
+                      key={f.food}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                    >
+                      {displayFood(f.food)} ({f.count}x)
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {report.topTags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {report.topTags.map((x) => (
                   <span
-                    key={f.food}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                    key={x.tag}
+                    className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   >
-                    {displayFood(f.food)} ({f.count}x)
+                    {displayTag(x.tag)} ({x.count})
                   </span>
                 ))}
               </div>
-            </div>
-          )}
-
-          {report.topTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {report.topTags.map((x) => (
-                <span
-                  key={x.tag}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                >
-                  {displayTag(x.tag)} ({x.count})
-                </span>
-              ))}
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        )}
       </div>
 
       {/* Score de Harvey-Bradshaw & Poids */}
@@ -676,7 +710,11 @@ export function ReportTab() {
           <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {report.isOral ? t('report.endOfDose.oral') : t('report.endOfDose.injection')}
+              {report.isInfusion
+                ? t('report.endOfDose.infusion')
+                : report.isOral
+                  ? t('report.endOfDose.oral')
+                  : t('report.endOfDose.injection')}
             </h3>
           </div>
           <span className="text-[11px] text-slate-400">{t('report.meanScore')}</span>
@@ -713,49 +751,27 @@ export function ReportTab() {
           </div>
         ) : (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {report.isOral ? t('report.endOfDoseEmpty.oral') : t('report.endOfDoseEmpty.injection')}
+            {report.isInfusion
+              ? t('report.endOfDoseEmpty.infusion')
+              : report.isOral
+                ? t('report.endOfDoseEmpty.oral')
+                : t('report.endOfDoseEmpty.injection')}
           </p>
         )}
       </section>
 
-      {/* 3. Évolution biologique */}
-      <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
-        <div className="flex items-center gap-2">
-          <FlaskConical className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('report.latestLabs')}</h3>
-        </div>
-
-        {report.labComparisons.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">{t('report.noLabs')}</p>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {report.labComparisons.map((item) => (
-              <div
-                key={item.meta.key}
-                className="p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60"
-              >
-                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  {t(`lab.${item.meta.key}.short`)}
-                </p>
-                <p
-                  className={`text-lg font-extrabold mt-0.5 ${
-                    item.outOfRange ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {formatNumber(item.latestValue)}{' '}
-                  <span className="text-[11px] font-normal text-slate-500">{item.meta.unit}</span>
-                </p>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  {formatShortDate(item.latestDate)}
-                  {item.previousValue !== undefined && ` (vs ${formatNumber(item.previousValue)})`}
-                </p>
-                <p className="text-[10px] text-slate-400">{t('report.ref', { range: item.refText })}</p>
-              </div>
-            ))}
+      {report.readings.length ? (
+        <Overview data={report.readings} start={report.startDate} />
+      ) : (
+        <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
+          <div className="flex items-center gap-2">
+            <FlaskConical className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('report.latestLabs')}</h3>
           </div>
-        )}
-      </section>
 
+          <p>{t('reportText.noLabs')}</p>
+        </section>
+      )}
       {/* Email preview */}
       <section className="rounded-3xl bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-white/90 dark:border-slate-800 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-2.5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

@@ -1,3 +1,5 @@
+import { RoleField, RouteField, InfusionFields } from '../Treatment/CareFields'
+import { readCare, type Care } from '../../utils/care'
 import { HIGHLIGHTS_ID } from '../../config/releaseHighlights'
 import { HealthProfile } from '../HealthProfile'
 import { cleanProfiles } from '../../utils/profile'
@@ -17,12 +19,17 @@ import { LanguageSwitcher } from '../Common/LanguageSwitcher'
 import { SaveError } from '../Common/SaveError'
 import type { InjectionSite } from '../../types'
 import { getTodayKey } from '../../utils/dateUtils'
-import { isOralTreatment, isPresetTreatment } from '../../utils/treatment'
-import { SecondaryTreatmentFields, type SecondaryTreatmentValue } from '../Treatment/SecondaryTreatmentFields'
+import { isPresetTreatment } from '../../utils/treatment'
+import {
+  SecondaryRoute,
+  SecondaryTreatmentFields,
+  type SecondaryTreatmentValue,
+} from '../Treatment/SecondaryTreatmentFields'
 import { TreatmentSelect } from '../Treatment/TreatmentSelect'
 import { InjectionSiteSelector } from './InjectionSiteSelector'
 
 interface SetupScheduleModalProps {
+  initialCare?: Care
   initialTreatmentName?: string
   initialCycleDays?: number
   onDone: () => void
@@ -35,6 +42,7 @@ interface SetupScheduleModalProps {
 }
 
 export function SetupScheduleModal({
+  initialCare,
   initialTreatmentName = 'Yuflima 80 mg',
   initialCycleDays = 14,
   onDone,
@@ -54,12 +62,15 @@ export function SetupScheduleModal({
   const primary =
     'flex justify-center items-center gap-2 w-full bg-teal-700 text-white rounded-2xl py-3 text-sm font-bold disabled:opacity-50 hover:bg-teal-800'
 
+  const [care, setCare] = useState(() => readCare(initialCare, initialTreatmentName))
+  const iv = care.route === 'infusion'
+  const pen = care.route === 'injection'
   const [ids, setIds] = useState(() => cleanProfiles([]))
   const [treatmentName, setTreatmentName] = useState<string>(firstLaunch ? '' : initialTreatmentName)
   const [treatmentIsCustom, setTreatmentIsCustom] = useState(
     () => !firstLaunch && !isPresetTreatment(initialTreatmentName),
   )
-  const [nextDate, setNextDate] = useState<string>(getTodayKey())
+  const [nextDate, setNextDate] = useState<string>(iv ? '' : getTodayKey())
   const [cycleDays, setCycleDays] = useState<number>(initialCycleDays)
   const [lastSite, setLastSite] = useState<InjectionSite>('ventre_droite')
   const [importing, setImporting] = useState(false)
@@ -117,9 +128,12 @@ export function SetupScheduleModal({
     try {
       // Enregistré en premier : générer le calendrier ferme la fenêtre de première ouverture
       const secondaryName = secondary.name.trim()
+      if (firstLaunch && secondary.care && !secondaryName)
+        throw new Error(l('Complétez le deuxième traitement.', 'Complete the second treatment.'))
       if (firstLaunch && secondaryName) {
         await withSaveTimeout(() =>
           db.settings.update('default', {
+            secondaryCare: secondary.care,
             secondaryTreatmentName: secondaryName,
             secondaryCycleDays: secondary.cycleDays,
             secondaryNextDate: secondary.nextDate || getTodayKey(),
@@ -128,11 +142,12 @@ export function SetupScheduleModal({
       }
       await withSaveTimeout(() =>
         initializeInjectionSchedule({
+          care: readCare(care, treatmentName),
           profiles: firstLaunch ? ids : undefined,
           treatmentName,
           nextInjectionDate: nextDate,
           cycleDays,
-          lastSite: isOralTreatment(treatmentName) ? undefined : lastSite,
+          lastSite: !pen ? undefined : lastSite,
         }),
       )
       onDone()
@@ -143,6 +158,19 @@ export function SetupScheduleModal({
     }
   }
 
+  const routeField = (
+    <RouteField
+      care={care}
+      select={(route) => {
+        if (route === care.route) return
+        setCare({ ...care, route })
+        setNextDate(route === 'infusion' ? '' : getTodayKey())
+        setTreatmentName('')
+        setTreatmentIsCustom(false)
+        setCycleDays(0)
+      }}
+    />
+  )
   return (
     <div
       ref={frame}
@@ -186,9 +214,9 @@ export function SetupScheduleModal({
       )}
 
       {step === 1 && (
-        <div className="space-y-4">
-          <div className="text-center rounded-2xl bg-gradient-to-b from-teal-50 dark:from-teal-950 pt-5">
-            <img src="./logo-round.png" alt="" className="w-20 h-20 rounded-full mx-auto mb-3 shadow-sm" />
+        <div className="space-y-3">
+          <div className="text-center rounded-2xl bg-gradient-to-b from-teal-50 dark:from-teal-950 pt-2">
+            <img src="./logo-round.png" alt="" className="w-14 h-14 rounded-full mx-auto mb-1 shadow-sm" />
             <h2 className="font-extrabold text-xl">
               {l('Bienvenue dans', 'Welcome to')}
               <span className="block text-2xl text-teal-700 dark:text-teal-300">MICI Compagnon</span>
@@ -198,6 +226,8 @@ export function SetupScheduleModal({
             {t('app.slogan')}
           </p>
           <LanguageSwitcher />
+          {routeField}
+          <SecondaryRoute value={secondary} onChange={setSecondary} />
           <button type="button" className={primary} disabled={importing} onClick={() => go(2)}>
             {l('Commencer', 'Get started')}
             <ArrowRight size={17} />
@@ -239,6 +269,7 @@ export function SetupScheduleModal({
       {step === 2 && (
         <div className="space-y-3">
           <h2 className="text-xl font-extrabold">{l('Mon profil santé', 'Health profile')}</h2>
+          <RoleField care={care} change={setCare} />
           <HealthProfile ids={ids} change={setIds} inline cards />
           <div className="grid grid-cols-2 gap-2 sticky bottom-0 bg-white dark:bg-slate-900 rounded-2xl">
             {' '}
@@ -274,6 +305,7 @@ export function SetupScheduleModal({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3">
+            {routeField}
             <div>
               <label
                 htmlFor="setup-treatment"
@@ -282,13 +314,14 @@ export function SetupScheduleModal({
                 {t('treatment.main')}
               </label>
               <TreatmentSelect
+                route={care.route}
                 id="setup-treatment"
                 value={treatmentName}
                 isCustom={treatmentIsCustom}
                 onChange={({ name, isCustom, preset }) => {
                   setTreatmentName(name)
                   setTreatmentIsCustom(isCustom)
-                  if (preset) setCycleDays(preset.cycleDays)
+                  if (preset && !iv) setCycleDays(preset.cycleDays)
                 }}
                 required
               />
@@ -296,22 +329,21 @@ export function SetupScheduleModal({
 
             {(!firstLaunch || !!treatmentName.trim()) && (
               <>
-                {firstLaunch && (
-                  <SecondaryTreatmentFields
-                    id="setup-secondary-treatment"
-                    value={secondary}
-                    onChange={setSecondary}
-                  />
+                {iv && (
+                  <InfusionFields care={care} change={setCare} days={cycleDays} setDays={setCycleDays} />
                 )}
                 <div className="grid grid-cols-1 min-[370px]:grid-cols-2 gap-3 items-end">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                      {isOralTreatment(treatmentName)
-                        ? t('treatment.nextDose')
-                        : t('treatment.nextInjection')}
+                      {iv
+                        ? l('Prochaine perfusion', 'Next infusion')
+                        : !pen
+                          ? t('treatment.nextDose')
+                          : t('treatment.nextInjection')}
                     </label>
                     <input
                       type="date"
+                      aria-label={iv ? l('Prochaine perfusion', 'Next infusion') : undefined}
                       value={nextDate}
                       onChange={(e) => setNextDate(e.target.value)}
                       className="min-w-0 w-full px-2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
@@ -326,7 +358,7 @@ export function SetupScheduleModal({
                       type="number"
                       min={1}
                       max={120}
-                      value={cycleDays}
+                      value={cycleDays || ''}
                       onChange={(e) => setCycleDays(Number(e.target.value))}
                       className="min-w-0 w-full px-2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white"
                       required
@@ -334,13 +366,20 @@ export function SetupScheduleModal({
                   </div>
                 </div>
 
-                {!isOralTreatment(treatmentName) && (
+                {pen && (
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                       {t('setup.lastSite')}
                     </label>
                     <InjectionSiteSelector value={lastSite} onChange={setLastSite} />
                   </div>
+                )}
+                {firstLaunch && (
+                  <SecondaryTreatmentFields
+                    id="setup-secondary-treatment"
+                    value={secondary}
+                    onChange={setSecondary}
+                  />
                 )}
               </>
             )}
